@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第5章：并发控制</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item " >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">数据库系统深度解析</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第1章：数据库系统架构</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第2章：存储与索引结构</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第3章：查询处理与优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第4章：事务处理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item active" >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第5章：并发控制</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第6章：分布式基础</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第7章：分布式事务</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第8章：分布式查询处理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第9章：NoSQL数据库</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第10章：内存数据库</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter11.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第11章：向量数据库与相似性搜索</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter12.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第12章：机器学习工作负载优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="5">第5章：并发控制</h1>
+<h2 id="_1">本章导读</h2>
+<p>并发控制是数据库系统的核心挑战之一。当多个事务同时访问共享数据时，如何保证数据的一致性、避免冲突、同时最大化系统吞吐量？本章深入探讨各种并发控制机制的设计原理、实现细节和性能权衡。我们将从传统的锁机制出发，逐步扩展到乐观并发控制、时间戳排序等无锁方案，最后讨论如何根据工作负载特征选择和组合不同的策略。</p>
+<h3 id="_2">学习目标</h3>
+<ul>
+<li>掌握锁管理器的内部实现和优化技术</li>
+<li>理解乐观并发控制的适用场景和验证算法</li>
+<li>分析时间戳排序的正确性保证和性能特征</li>
+<li>设计针对特定工作负载的混合并发控制策略</li>
+<li>识别和处理系统中的热点数据问题</li>
+</ul>
+<h2 id="51">5.1 锁管理器设计</h2>
+<p>锁管理器是悲观并发控制的核心组件，负责协调事务对数据资源的访问。一个高效的锁管理器需要在保证正确性的前提下，最小化锁操作的开销，减少锁冲突，并支持灵活的锁粒度。</p>
+<h3 id="511">5.1.1 锁的粒度层次</h3>
+<p>数据库系统通常支持多级锁粒度，形成一个层次结构。这种层次化设计允许系统在并发性和开销之间找到最优平衡点。</p>
+<div class="codehilite"><pre><span></span><code>Database
+    ↓
+Table/Relation
+    ↓
+Partition (分区表)
+    ↓  
+Page/Block (通常4KB-16KB)
+    ↓
+Tuple/Row
+    ↓
+Attribute/Field
+</code></pre></div>
+
+<p><strong>粒度选择的权衡</strong>：</p>
+<ul>
+<li><strong>粗粒度锁</strong>（如表锁）：开销小，但并发度低，适合批量操作</li>
+<li><strong>细粒度锁</strong>（如行锁）：并发度高，但管理开销大，适合点查询</li>
+<li><strong>中间粒度</strong>（如页锁）：折中方案，某些场景下性能最优</li>
+</ul>
+<p><strong>动态粒度选择算法</strong>：
+系统可以根据操作特征动态选择锁粒度。考虑因素包括：</p>
+<ul>
+<li><strong>选择率</strong>（Selectivity）：影响行数占总行数的比例</li>
+<li><strong>访问模式</strong>：顺序扫描vs随机访问</li>
+<li><strong>并发级别</strong>：当前系统的活跃事务数</li>
+<li><strong>历史统计</strong>：该表的锁冲突历史</li>
+</ul>
+<p><strong>锁粒度的成本模型</strong>：
+$$\text{Cost} = \text{LockOverhead} \times \text{NumLocks} + \text{ConflictProbability} \times \text{ConflictCost}$$
+其中：</p>
+<ul>
+<li>LockOverhead：单个锁的管理开销（内存、CPU）</li>
+<li>NumLocks：需要获取的锁数量</li>
+<li>ConflictProbability：锁冲突概率</li>
+<li>ConflictCost：冲突导致的等待或回滚成本</li>
+</ul>
+<p><strong>实际系统中的粒度选择</strong>：</p>
+<ul>
+<li><strong>MySQL InnoDB</strong>：默认行级锁，但DDL操作使用表锁</li>
+<li><strong>PostgreSQL</strong>：行级锁为主，支持咨询锁（Advisory Lock）</li>
+<li><strong>SQL Server</strong>：动态锁粒度，根据查询优化器估算</li>
+<li><strong>Oracle</strong>：行级锁 + 多版本，几乎不使用页锁</li>
+</ul>
+<p><strong>Rule of Thumb</strong>：</p>
+<ul>
+<li>OLTP工作负载：优先使用行级锁（选择率 &lt; 5%）</li>
+<li>OLAP工作负载：可以容忍表级或分区级锁（选择率 &gt; 40%）</li>
+<li>批量操作：考虑锁升级机制（影响行数 &gt; 5000）</li>
+<li>混合负载：使用意向锁 + 动态升级策略</li>
+</ul>
+<h3 id="512">5.1.2 锁表实现</h3>
+<p>锁表是锁管理器的核心数据结构，需要支持高效的查找、插入和删除操作。现代数据库系统的锁表设计必须考虑多核扩展性和缓存友好性。</p>
+<p><strong>基本设计</strong>：</p>
+<div class="codehilite"><pre><span></span><code>Lock Table (Hash Table)
+    ↓
+Bucket → Lock Header → Lock Request Queue
+           ├─ Resource ID (表ID + 页ID + 行ID)
+           ├─ Lock Mode Bitmap
+           ├─ Granted List (已授予锁的事务列表)
+           ├─ Waiting Queue (等待锁的事务队列)
+           └─ Reference Count
+</code></pre></div>
+
+<p><strong>详细数据结构</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">LockHeader</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">ResourceID</span><span class="w"> </span><span class="n">resource_id</span><span class="p">;</span><span class="w">      </span><span class="c1">// 资源标识符</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">granted_modes</span><span class="p">;</span><span class="w">       </span><span class="c1">// 已授予锁模式的位图</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">waiting_modes</span><span class="p">;</span><span class="w">       </span><span class="c1">// 等待中锁模式的位图</span>
+<span class="w">    </span><span class="n">List</span><span class="o">&lt;</span><span class="n">LockRequest</span><span class="o">&gt;</span><span class="w"> </span><span class="n">granted</span><span class="p">;</span><span class="w">    </span><span class="c1">// 已授予队列</span>
+<span class="w">    </span><span class="n">Queue</span><span class="o">&lt;</span><span class="n">LockRequest</span><span class="o">&gt;</span><span class="w"> </span><span class="n">waiting</span><span class="p">;</span><span class="w">   </span><span class="c1">// 等待队列</span>
+<span class="w">    </span><span class="n">atomic</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ref_count</span><span class="p">;</span><span class="w">        </span><span class="c1">// 引用计数</span>
+<span class="w">    </span><span class="n">SpinLock</span><span class="w"> </span><span class="n">latch</span><span class="p">;</span><span class="w">              </span><span class="c1">// 保护该锁头的轻量级锁</span>
+<span class="p">};</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">LockRequest</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">TransactionID</span><span class="w"> </span><span class="n">txn_id</span><span class="p">;</span><span class="w">         </span><span class="c1">// 事务ID</span>
+<span class="w">    </span><span class="n">LockMode</span><span class="w"> </span><span class="n">mode</span><span class="p">;</span><span class="w">               </span><span class="c1">// 请求的锁模式</span>
+<span class="w">    </span><span class="n">GrantStatus</span><span class="w"> </span><span class="n">status</span><span class="p">;</span><span class="w">          </span><span class="c1">// GRANTED/WAITING/CONVERTING</span>
+<span class="w">    </span><span class="n">LockRequest</span><span class="o">*</span><span class="w"> </span><span class="n">next</span><span class="p">;</span><span class="w">           </span><span class="c1">// 链表指针</span>
+<span class="w">    </span><span class="n">ConditionVariable</span><span class="w"> </span><span class="n">cv</span><span class="p">;</span><span class="w">        </span><span class="c1">// 用于等待通知</span>
+<span class="p">};</span>
+</code></pre></div>
+
+<p><strong>关键优化技术</strong>：</p>
+<ol>
+<li><strong>分片锁表</strong>（Partitioned Lock Table）：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>分片数 = 2^n (通常为CPU核数的2-4倍)
+分片索引 = hash(resource_id) &amp; (num_shards - 1)
+每个分片独立的锁保护，减少争用
+</code></pre></div>
+
+<ol start="2">
+<li>
+<p><strong>无锁数据结构</strong>：
+   - 使用CAS操作实现lock-free队列
+   - 读操作使用RCU（Read-Copy-Update）
+   - 写操作使用细粒度的自旋锁</p>
+</li>
+<li>
+<p><strong>内存池管理</strong>：</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>预分配策略：
+
+- 初始池大小 = 预期并发事务数 × 平均锁数
+- 动态扩展：当使用率 &gt; 80% 时翻倍
+- 回收策略：定期回收空闲超过阈值的内存块
+</code></pre></div>
+
+<ol start="4">
+<li><strong>缓存行对齐</strong>：
+   - 将频繁访问的字段放在同一缓存行
+   - 使用padding避免false sharing
+   - 热点数据使用NUMA-aware分配</li>
+</ol>
+<p><strong>锁兼容性矩阵</strong>：</p>
+<div class="codehilite"><pre><span></span><code>         | IS | IX | S  | SIX | X  | U  | AI | AX
+    -----|----|----|----|----|----|----|----|----|
+    IS   | ✓  | ✓  | ✓  | ✓   | ✗  | ✓  | ✓  | ✗
+    IX   | ✓  | ✓  | ✗  | ✗   | ✗  | ✗  | ✓  | ✗
+    S    | ✓  | ✗  | ✓  | ✗   | ✗  | ✓  | ✓  | ✗
+    SIX  | ✓  | ✗  | ✗  | ✗   | ✗  | ✗  | ✓  | ✗
+    X    | ✗  | ✗  | ✗  | ✗   | ✗  | ✗  | ✗  | ✗
+    U    | ✓  | ✗  | ✓  | ✗   | ✗  | ✗  | ✓  | ✗
+    AI   | ✓  | ✓  | ✓  | ✓   | ✗  | ✓  | ✗  | ✗
+    AX   | ✗  | ✗  | ✗  | ✗   | ✗  | ✗  | ✗  | ✗
+</code></pre></div>
+
+<p>其中：</p>
+<ul>
+<li>IS (Intent Shared)：意向共享锁</li>
+<li>IX (Intent Exclusive)：意向排他锁</li>
+<li>S (Shared)：共享锁</li>
+<li>SIX (Shared + Intent Exclusive)：共享意向排他锁</li>
+<li>X (Exclusive)：排他锁</li>
+<li>U (Update)：更新锁，用于避免转换死锁</li>
+<li>AI (Auto-Increment)：自增锁，MySQL特有</li>
+<li>AX (Append Exclusive)：追加排他锁，用于日志表</li>
+</ul>
+<p><strong>快速兼容性检查</strong>：
+使用位运算加速兼容性判断：</p>
+<div class="codehilite"><pre><span></span><code><span class="kt">bool</span><span class="w"> </span><span class="nf">is_compatible</span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">granted_modes</span><span class="p">,</span><span class="w"> </span><span class="n">LockMode</span><span class="w"> </span><span class="n">requested</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">compatibility_matrix</span><span class="p">[</span><span class="n">requested</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">granted_modes</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h3 id="513">5.1.3 意向锁机制</h3>
+<p>意向锁是多粒度锁协议的关键创新，它通过在粗粒度级别标记细粒度锁的存在，极大地提高了锁冲突检测的效率。没有意向锁，系统需要遍历所有子节点才能判断是否存在冲突。</p>
+<p><strong>工作原理</strong>：</p>
+<ol>
+<li>在获取细粒度锁之前，先在粗粒度上设置意向锁</li>
+<li>意向锁表明下层存在或将要存在某种类型的锁</li>
+<li>通过意向锁快速判断是否存在冲突，避免遍历所有细粒度锁</li>
+</ol>
+<p><strong>意向锁的类型与含义</strong>：</p>
+<ul>
+<li><strong>IS（Intent Shared）</strong>：子节点正在或将要持有S锁</li>
+<li><strong>IX（Intent Exclusive）</strong>：子节点正在或将要持有X锁</li>
+<li><strong>SIX（Shared + IX）</strong>：当前节点S锁 + 子节点将持有X锁</li>
+</ul>
+<p><strong>多粒度锁协议（MGL Protocol）规则</strong>：</p>
+<ol>
+<li><strong>自顶向下获取</strong>：必须先获取祖先节点的意向锁</li>
+<li><strong>兼容性检查</strong>：在每一层检查锁兼容性</li>
+<li><strong>自底向上释放</strong>：先释放子节点锁，再释放父节点锁</li>
+</ol>
+<p><strong>获取锁的完整流程</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="s s-Atom">要在行R上获取X锁：</span>
+
+<span class="mf">1.</span> <span class="s s-Atom">获取数据库级IX锁</span>
+<span class="mf">2.</span> <span class="s s-Atom">获取表级IX锁</span>
+<span class="mf">3.</span> <span class="s s-Atom">获取页级IX锁（如果使用页锁）</span>
+<span class="mf">4.</span> <span class="s s-Atom">获取行级X锁</span>
+
+<span class="s s-Atom">伪代码：</span>
+<span class="s s-Atom">function</span> <span class="nf">acquire_lock</span><span class="p">(</span><span class="s s-Atom">resource</span><span class="p">,</span> <span class="s s-Atom">mode</span><span class="p">)</span><span class="o">:</span>
+    <span class="s s-Atom">path</span> <span class="o">=</span> <span class="nf">get_hierarchy_path</span><span class="p">(</span><span class="s s-Atom">resource</span><span class="p">)</span>
+    <span class="s s-Atom">for</span> <span class="s s-Atom">level</span> <span class="s s-Atom">in</span> <span class="s s-Atom">path</span><span class="p">[</span><span class="o">:-</span><span class="mi">1</span><span class="p">]</span><span class="o">:</span>  <span class="o">//</span> <span class="s s-Atom">除了目标资源外的所有祖先</span>
+        <span class="s s-Atom">if</span> <span class="s s-Atom">mode</span> <span class="o">==</span> <span class="nv">SHARED</span><span class="o">:</span>
+            <span class="nf">acquire</span><span class="p">(</span><span class="s s-Atom">level</span><span class="p">,</span> <span class="nv">IS</span><span class="p">)</span>
+        <span class="s s-Atom">else</span><span class="p">:</span>  <span class="o">//</span> <span class="nv">EXCLUSIVE</span>
+            <span class="nf">acquire</span><span class="p">(</span><span class="s s-Atom">level</span><span class="p">,</span> <span class="nv">IX</span><span class="p">)</span>
+    <span class="nf">acquire</span><span class="p">(</span><span class="s s-Atom">resource</span><span class="p">,</span> <span class="s s-Atom">mode</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>意向锁的优化实现</strong>：</p>
+<ol>
+<li><strong>锁继承优化</strong>：如果父节点已有IX锁，子节点的IS请求可以直接通过</li>
+<li><strong>批量意向锁</strong>：一次性获取路径上所有意向锁，减少往返</li>
+<li><strong>意向锁缓存</strong>：缓存常用表的意向锁状态</li>
+</ol>
+<p><strong>死锁预防</strong>：
+意向锁协议天然防止某些死锁场景：</p>
+<div class="codehilite"><pre><span></span><code>场景：T1持有行锁，T2请求表锁
+没有意向锁：T2需要检查所有行，可能形成死锁
+有意向锁：T2立即发现表级IX锁，直接等待
+</code></pre></div>
+
+<p><strong>性能影响分析</strong>：</p>
+<ul>
+<li><strong>正面影响</strong>：O(1)的冲突检测，而非O(n)的全表扫描</li>
+<li><strong>负面影响</strong>：额外的锁获取开销（通常可忽略）</li>
+<li><strong>权衡点</strong>：当表的行数 &gt; 100时，意向锁带来净收益</li>
+</ul>
+<h3 id="514">5.1.4 锁升级与降级</h3>
+<p>锁升级是数据库系统平衡内存使用和并发性能的重要机制。当细粒度锁数量过多时，不仅消耗大量内存，锁管理的CPU开销也会显著增加。</p>
+<p><strong>锁升级</strong>（Lock Escalation）：
+当事务持有大量细粒度锁时，自动转换为粗粒度锁。这是一个权衡：牺牲一定的并发性来换取更低的管理开销。</p>
+<p><strong>升级触发条件</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="mf">1.</span><span class="w"> </span><span class="n">数量阈值触发</span><span class="err">：</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">单事务持有锁数</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">5000</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">或</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">表总行数的</span><span class="w"> </span><span class="mf">5</span><span class="err">%</span>
+
+<span class="mf">2.</span><span class="w"> </span><span class="n">内存压力触发</span><span class="err">：</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">锁表内存使用</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">分配内存的</span><span class="w"> </span><span class="mf">60</span><span class="err">%</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">系统总内存压力达到阈值</span>
+
+<span class="mf">3.</span><span class="w"> </span><span class="n">模式识别触发</span><span class="err">：</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">检测到全表扫描模式</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">连续页访问超过阈值</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">批量DML操作</span>
+</code></pre></div>
+
+<p><strong>升级算法</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">function</span><span class="w"> </span><span class="nf">try_lock_escalation</span><span class="p">(</span>transaction, table<span class="p">):</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">should_escalate</span><span class="p">(</span><span class="n">transaction</span><span class="p">,</span><span class="w"> </span><span class="nb">table</span><span class="p">):</span>
+<span class="w">        </span><span class="o">//</span><span class="w"> </span>尝试获取表级锁
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">try_acquire_table_lock</span><span class="p">(</span><span class="nb">table</span><span class="p">,</span><span class="w"> </span><span class="n">transaction</span><span class="p">.</span><span class="n">lock_mode</span><span class="p">):</span>
+<span class="w">            </span><span class="o">//</span><span class="w"> </span>释放所有行级锁
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="n">each</span><span class="w"> </span><span class="n">row_lock</span><span class="w"> </span><span class="n">in</span><span class="w"> </span><span class="n">transaction</span><span class="p">.</span><span class="n">locks</span><span class="p">[</span><span class="nb">table</span><span class="p">]:</span>
+<span class="w">                </span><span class="nb">release</span><span class="p">(</span><span class="n">row_lock</span><span class="p">)</span>
+<span class="w">            </span><span class="o">//</span><span class="w"> </span>更新锁记录
+<span class="w">            </span><span class="n">transaction</span><span class="p">.</span><span class="n">locks</span><span class="p">[</span><span class="nb">table</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="n">table_lock</span><span class="p">]</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">SUCCESS</span>
+<span class="w">        </span><span class="k">else</span><span class="p">:</span>
+<span class="w">            </span><span class="o">//</span><span class="w"> </span>升级失败，保持原状或等待
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">RETRY_LATER</span>
+</code></pre></div>
+
+<p><strong>升级策略选择</strong>：</p>
+<ol>
+<li><strong>立即升级</strong>：检测到触发条件立即尝试</li>
+<li><strong>延迟升级</strong>：等待当前操作完成后升级</li>
+<li><strong>预测性升级</strong>：基于查询计划提前升级</li>
+</ol>
+<p><strong>锁降级</strong>（Lock De-escalation）：
+较少见，主要用于长事务释放部分资源。某些高级系统支持部分降级。</p>
+<div class="codehilite"><pre><span></span><code>降级场景：
+
+1. 长事务完成批量操作后，只需保留少量锁
+2. 内存压力缓解后，恢复细粒度锁以提高并发
+3. 工作负载模式改变（从批量变为OLTP）
+</code></pre></div>
+
+<p><strong>升级的代价分析</strong>：</p>
+<ul>
+<li><strong>正面效应</strong>：</li>
+<li>减少内存使用（可减少90%以上）</li>
+<li>降低锁管理CPU开销</li>
+<li>
+<p>简化死锁检测</p>
+</li>
+<li>
+<p><strong>负面效应</strong>：</p>
+</li>
+<li>降低并发度（其他事务被阻塞）</li>
+<li>可能导致锁等待队列增长</li>
+<li>升级过程本身的开销</li>
+</ul>
+<p><strong>智能升级策略</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">SmartEscalation</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">history</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># 记录历史升级效果</span>
+
+    <span class="k">def</span> <span class="nf">should_escalate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">txn</span><span class="p">,</span> <span class="n">table</span><span class="p">):</span>
+        <span class="c1"># 基础检查</span>
+        <span class="k">if</span> <span class="n">txn</span><span class="o">.</span><span class="n">lock_count</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="c1"># 历史效果评估</span>
+        <span class="k">if</span> <span class="n">table</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="p">:</span>
+            <span class="n">past_benefit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">history</span><span class="p">[</span><span class="n">table</span><span class="p">]</span><span class="o">.</span><span class="n">benefit_ratio</span>
+            <span class="k">if</span> <span class="n">past_benefit</span> <span class="o">&lt;</span> <span class="mf">0.5</span><span class="p">:</span>  <span class="c1"># 历史升级效果不好</span>
+                <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="c1"># 并发影响评估</span>
+        <span class="n">waiting_txns</span> <span class="o">=</span> <span class="n">get_waiting_transactions</span><span class="p">(</span><span class="n">table</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">waiting_txns</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">5</span><span class="p">:</span>  <span class="c1"># 太多事务在等待</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="c1"># 工作负载预测</span>
+        <span class="k">if</span> <span class="n">is_oltp_workload</span><span class="p">(</span><span class="n">table</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># OLTP不适合表锁</span>
+
+        <span class="k">return</span> <span class="kc">True</span>
+</code></pre></div>
+
+<p><strong>Rule of Thumb</strong>：</p>
+<ul>
+<li>锁升级阈值设置：</li>
+<li>OLTP系统：行锁数量 &gt; 10000 或 &gt; 表行数的10%</li>
+<li>OLAP系统：行锁数量 &gt; 1000 或 &gt; 表行数的5%</li>
+<li>混合负载：动态调整，基于最近的工作负载特征</li>
+<li>避免频繁升级/降级：设置最小间隔时间（如5秒）</li>
+<li>监控指标：</li>
+<li>锁升级频率 &gt; 1次/分钟 需要优化查询</li>
+<li>升级后等待时间增加 &gt; 50% 需要调整策略</li>
+</ul>
+<h3 id="515">5.1.5 死锁处理</h3>
+<p>锁管理器必须能够检测和解决死锁。</p>
+<p><strong>检测算法</strong>：</p>
+<ol>
+<li>
+<p><strong>等待图法</strong>（Wait-for Graph）：
+   - 维护事务等待关系图
+   - 定期检测环的存在
+   - 时间复杂度：O(n²)</p>
+</li>
+<li>
+<p><strong>超时法</strong>：
+   - 设置锁等待超时时间
+   - 简单但可能误判</p>
+</li>
+</ol>
+<p><strong>解决策略</strong>：</p>
+<ul>
+<li>选择牺牲者（Victim Selection）：最小代价原则</li>
+<li>考虑因素：事务年龄、已完成工作量、持有资源数</li>
+</ul>
+<h2 id="52">5.2 乐观并发控制</h2>
+<p>乐观并发控制（OCC）假设冲突很少发生，事务执行时不加锁，只在提交时检查冲突。</p>
+<h3 id="521">5.2.1 三阶段协议</h3>
+<p>OCC将事务执行分为三个阶段：</p>
+<p><strong>1. 读阶段（Read Phase）</strong>：
+- 事务读取数据到私有工作空间
+- 所有写操作在本地缓冲
+- 维护读集（Read Set）和写集（Write Set）</p>
+<p><strong>2. 验证阶段（Validation Phase）</strong>：
+- 检查是否与其他并发事务冲突
+- 确定序列化顺序
+- 原子性地执行验证</p>
+<p><strong>3. 写阶段（Write Phase）</strong>：
+- 如果验证通过，将缓冲的修改写入数据库
+- 否则，中止事务并重试</p>
+<h3 id="522">5.2.2 验证算法</h3>
+<p><strong>向后验证（Backward Validation）</strong>：
+检查当前事务的读集是否与已提交事务的写集冲突。</p>
+<div class="codehilite"><pre><span></span><code>算法伪代码：
+<span class="k">for</span><span class="w"> </span><span class="nv">each</span><span class="w"> </span><span class="nv">committed</span><span class="w"> </span><span class="nv">transaction</span><span class="w"> </span><span class="nv">Ti</span><span class="w"> </span><span class="nv">where</span><span class="w"> </span><span class="nv">Ti</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nv">Tc</span>:
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nv">WriteSet</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span><span class="w"> </span>∩<span class="w"> </span><span class="nv">ReadSet</span><span class="ss">(</span><span class="nv">Tc</span><span class="ss">)</span><span class="w"> </span>≠<span class="w"> </span>∅:
+<span class="w">        </span><span class="nv">abort</span><span class="w"> </span><span class="nv">Tc</span>
+</code></pre></div>
+
+<p><strong>向前验证（Forward Validation）</strong>：
+检查当前事务的写集是否与活跃事务的读集冲突。</p>
+<div class="codehilite"><pre><span></span><code>算法伪代码：
+<span class="k">for</span><span class="w"> </span><span class="nv">each</span><span class="w"> </span><span class="nv">active</span><span class="w"> </span><span class="nv">transaction</span><span class="w"> </span><span class="nv">Ti</span>:
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nv">WriteSet</span><span class="ss">(</span><span class="nv">Tc</span><span class="ss">)</span><span class="w"> </span>∩<span class="w"> </span><span class="nv">ReadSet</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span><span class="w"> </span>≠<span class="w"> </span>∅:
+<span class="w">        </span><span class="nv">abort</span><span class="w"> </span><span class="nv">Tc</span><span class="w"> </span><span class="nv">or</span><span class="w"> </span><span class="nv">Ti</span><span class="w"> </span><span class="ss">(</span><span class="nv">based</span><span class="w"> </span><span class="nv">on</span><span class="w"> </span><span class="nv">policy</span><span class="ss">)</span>
+</code></pre></div>
+
+<p><strong>性能优化</strong>：</p>
+<ul>
+<li>使用Bloom Filter加速集合交集判断</li>
+<li>分区验证减少检查范围</li>
+<li>批量验证多个事务</li>
+</ul>
+<h3 id="523">5.2.3 写集管理</h3>
+<p>写集的高效管理对OCC性能至关重要。</p>
+<p><strong>实现方案</strong>：</p>
+<ol>
+<li>
+<p><strong>完整对象复制</strong>：
+   - 简单但内存开销大
+   - 适合小对象</p>
+</li>
+<li>
+<p><strong>增量日志</strong>：
+   - 只记录修改的属性
+   - 需要重放日志生成最终版本</p>
+</li>
+<li>
+<p><strong>版本链</strong>：
+   - 维护多版本链表
+   - 支持快照隔离</p>
+</li>
+</ol>
+<p><strong>内存管理策略</strong>：</p>
+<ul>
+<li>预分配缓冲池</li>
+<li>基于事务大小的自适应分配</li>
+<li>溢出到磁盘的机制</li>
+</ul>
+<h3 id="524-occ">5.2.4 OCC的适用场景</h3>
+<p><strong>适合OCC的工作负载特征</strong>：</p>
+<ul>
+<li>读多写少</li>
+<li>事务较短</li>
+<li>冲突率低（&lt; 5%）</li>
+<li>低争用的Web应用</li>
+</ul>
+<p><strong>不适合OCC的场景</strong>：</p>
+<ul>
+<li>高冲突率导致大量重试</li>
+<li>长事务累积大量写集</li>
+<li>需要严格的响应时间保证</li>
+</ul>
+<p><strong>Rule of Thumb</strong>：</p>
+<ul>
+<li>冲突率 &lt; 1%：OCC显著优于2PL</li>
+<li>冲突率 &gt; 10%：考虑使用悲观锁</li>
+<li>中间情况：需要基准测试决定</li>
+</ul>
+<h2 id="53">5.3 时间戳排序</h2>
+<p>时间戳排序（Timestamp Ordering, TO）是另一种无锁并发控制方法，通过为每个事务分配唯一时间戳来确定序列化顺序。</p>
+<h3 id="531-to">5.3.1 基本TO协议</h3>
+<p><strong>核心思想</strong>：</p>
+<ul>
+<li>每个事务Ti获得唯一时间戳TS(Ti)</li>
+<li>事务按时间戳顺序序列化</li>
+<li>每个数据项X维护：</li>
+<li>WTS(X)：最后写入X的事务时间戳</li>
+<li>RTS(X)：最后读取X的事务时间戳</li>
+</ul>
+<p><strong>读操作规则</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">if</span><span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nv">WTS</span><span class="ss">(</span><span class="nv">X</span><span class="ss">)</span>:
+<span class="w">    </span><span class="o">//</span><span class="w"> </span>读取过时数据，违反序列化顺序
+<span class="w">    </span><span class="nv">abort</span><span class="w"> </span><span class="nv">Ti</span>
+<span class="k">else</span>:
+<span class="w">    </span>执行读操作
+<span class="w">    </span><span class="nv">RTS</span><span class="ss">(</span><span class="nv">X</span><span class="ss">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">max</span><span class="ss">(</span><span class="nv">RTS</span><span class="ss">(</span><span class="nv">X</span><span class="ss">)</span>,<span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">))</span>
+</code></pre></div>
+
+<p><strong>写操作规则</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">if</span><span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nv">RTS</span><span class="ss">(</span><span class="nv">X</span><span class="ss">)</span><span class="w"> </span><span class="nv">or</span><span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nv">WTS</span><span class="ss">(</span><span class="nv">X</span><span class="ss">)</span>:
+<span class="w">    </span><span class="o">//</span><span class="w"> </span>写入会影响已发生的读或写
+<span class="w">    </span><span class="nv">abort</span><span class="w"> </span><span class="nv">Ti</span>
+<span class="k">else</span>:
+<span class="w">    </span>执行写操作
+<span class="w">    </span><span class="nv">WTS</span><span class="ss">(</span><span class="nv">X</span><span class="ss">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span>
+</code></pre></div>
+
+<h3 id="532-thomas">5.3.2 Thomas写规则</h3>
+<p>Thomas写规则是对基本TO协议的优化，减少不必要的事务中止。</p>
+<p><strong>优化规则</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">if</span><span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nv">RTS</span><span class="ss">(</span><span class="nv">X</span><span class="ss">)</span>:
+<span class="w">    </span><span class="nv">abort</span><span class="w"> </span><span class="nv">Ti</span><span class="w">  </span><span class="o">//</span><span class="w"> </span>仍需中止
+<span class="nv">elif</span><span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nv">WTS</span><span class="ss">(</span><span class="nv">X</span><span class="ss">)</span>:
+<span class="w">    </span>忽略写操作<span class="w">  </span><span class="o">//</span><span class="w"> </span>写被后续事务覆盖，可以安全忽略
+<span class="k">else</span>:
+<span class="w">    </span>执行写操作
+<span class="w">    </span><span class="nv">WTS</span><span class="ss">(</span><span class="nv">X</span><span class="ss">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span>
+</code></pre></div>
+
+<p><strong>优势</strong>：</p>
+<ul>
+<li>减少写-写冲突导致的中止</li>
+<li>特别适合更新频繁的数据</li>
+</ul>
+<h3 id="533-mvto">5.3.3 多版本时间戳排序（MVTO）</h3>
+<p>MVTO结合多版本和时间戳排序，提供更好的并发性。</p>
+<p><strong>数据结构</strong>：
+每个数据项X维护版本链：</p>
+<div class="codehilite"><pre><span></span><code>X → [Version1: (value, WTS, RTS)] 
+    → [Version2: (value, WTS, RTS)]
+    → ...
+</code></pre></div>
+
+<p><strong>读操作</strong>：</p>
+<div class="codehilite"><pre><span></span><code>找到最大的版本<span class="nv">k</span>，使得<span class="nv">WTS</span><span class="ss">(</span><span class="nv">Xk</span><span class="ss">)</span><span class="w"> </span>≤<span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span>
+<span class="k">if</span><span class="w"> </span>没有这样的版本:
+<span class="w">    </span>等待或使用默认值
+<span class="k">else</span>:
+<span class="w">    </span>读取<span class="nv">Xk</span>
+<span class="w">    </span><span class="nv">RTS</span><span class="ss">(</span><span class="nv">Xk</span><span class="ss">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">max</span><span class="ss">(</span><span class="nv">RTS</span><span class="ss">(</span><span class="nv">Xk</span><span class="ss">)</span>,<span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">))</span>
+</code></pre></div>
+
+<p><strong>写操作</strong>：</p>
+<div class="codehilite"><pre><span></span><code>找到最大的版本<span class="nv">k</span>，使得<span class="nv">WTS</span><span class="ss">(</span><span class="nv">Xk</span><span class="ss">)</span><span class="w"> </span>≤<span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span>
+<span class="k">if</span><span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nv">RTS</span><span class="ss">(</span><span class="nv">Xk</span><span class="ss">)</span>:
+<span class="w">    </span><span class="nv">abort</span><span class="w"> </span><span class="nv">Ti</span><span class="w">  </span><span class="o">//</span><span class="w"> </span>会影响已发生的读
+<span class="nv">elif</span><span class="w"> </span><span class="nv">TS</span><span class="ss">(</span><span class="nv">Ti</span><span class="ss">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">WTS</span><span class="ss">(</span><span class="nv">Xk</span><span class="ss">)</span>:
+<span class="w">    </span>覆盖版本<span class="nv">k</span>
+<span class="k">else</span>:
+<span class="w">    </span>创建新版本
+</code></pre></div>
+
+<p><strong>垃圾回收</strong>：</p>
+<ul>
+<li>保留规则：版本的WTS ≥ 最老活跃事务的时间戳</li>
+<li>定期清理不再需要的旧版本</li>
+</ul>
+<h3 id="534">5.3.4 时间戳分配策略</h3>
+<p><strong>1. 系统时钟</strong>：
+- 简单直接
+- 需要处理时钟偏移和回拨</p>
+<p><strong>2. 逻辑计数器</strong>：
+- 单调递增
+- 可能成为瓶颈</p>
+<p><strong>3. 混合时间戳</strong>：</p>
+<div class="codehilite"><pre><span></span><code>Timestamp = (Physical_Clock &lt;&lt; 16) | Counter
+</code></pre></div>
+
+<ul>
+<li>结合物理时间和逻辑计数器</li>
+<li>提供全局唯一性和单调性</li>
+</ul>
+<p><strong>4. 向量时间戳</strong>（分布式系统）：
+- 每个节点维护向量时钟
+- 支持因果一致性</p>
+<h3 id="535-to">5.3.5 TO的性能特征</h3>
+<p><strong>优势</strong>：</p>
+<ul>
+<li>无死锁（事务可能饿死）</li>
+<li>不需要锁管理开销</li>
+<li>读操作通常不阻塞</li>
+</ul>
+<p><strong>劣势</strong>：</p>
+<ul>
+<li>级联中止问题</li>
+<li>长事务容易被中止</li>
+<li>时间戳分配可能成为瓶颈</li>
+</ul>
+<p><strong>Rule of Thumb</strong>：</p>
+<ul>
+<li>短事务、读密集：TO性能良好</li>
+<li>存在长事务：考虑MVTO</li>
+<li>写冲突频繁：TO可能导致大量中止</li>
+</ul>
+<h2 id="54">5.4 混合并发控制策略</h2>
+<p>现实系统往往结合多种并发控制机制，根据工作负载特征动态选择最优策略。</p>
+<h3 id="541">5.4.1 自适应并发控制</h3>
+<p><strong>基本架构</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="nv">Monitor</span><span class="w"> </span>→<span class="w"> </span><span class="nv">Analyzer</span><span class="w"> </span>→<span class="w"> </span><span class="nv">Selector</span><span class="w"> </span>→<span class="w"> </span><span class="nv">Executor</span>
+<span class="w">   </span>↑<span class="w">                                </span>↓
+<span class="w">   </span>└──────<span class="w"> </span><span class="nv">Feedback</span><span class="w"> </span><span class="k">Loop</span><span class="w"> </span>←──────────┘
+</code></pre></div>
+
+<p><strong>监控指标</strong>：</p>
+<ul>
+<li>事务中止率</li>
+<li>平均等待时间</li>
+<li>锁争用程度</li>
+<li>系统吞吐量</li>
+</ul>
+<p><strong>切换策略</strong>：</p>
+<div class="codehilite"><pre><span></span><code>if abort_rate &gt; threshold_high:
+    切换到悲观锁
+elif abort_rate &lt; threshold_low and conflict_rate &lt; threshold:
+    切换到OCC
+else:
+    保持当前策略
+</code></pre></div>
+
+<p><strong>平滑切换机制</strong>：</p>
+<ol>
+<li>新事务使用新策略</li>
+<li>等待旧策略事务完成</li>
+<li>迁移元数据</li>
+<li>完成切换</li>
+</ol>
+<h3 id="542">5.4.2 分区混合策略</h3>
+<p>不同数据分区使用不同的并发控制策略。</p>
+<p><strong>分区策略选择</strong>：</p>
+<div class="codehilite"><pre><span></span><code>热点分区：2PL（悲观锁）
+冷数据分区：OCC
+只读分区：MVCC快照读
+时序数据分区：追加写+TO
+</code></pre></div>
+
+<p><strong>跨分区事务处理</strong>：</p>
+<ul>
+<li>使用2PC协调不同分区</li>
+<li>维护全局序列化图</li>
+<li>必要时升级到全局锁</li>
+</ul>
+<h3 id="543">5.4.3 工作负载感知优化</h3>
+<p><strong>OLTP优化</strong>：</p>
+<ul>
+<li>细粒度锁 + 索引锁</li>
+<li>轻量级OCC用于短事务</li>
+<li>优先级调度减少等待</li>
+</ul>
+<p><strong>OLAP优化</strong>：</p>
+<ul>
+<li>粗粒度锁或快照隔离</li>
+<li>批量验证减少开销</li>
+<li>查询级并发控制</li>
+</ul>
+<p><strong>HTAP混合负载</strong>：</p>
+<ul>
+<li>主副本用2PL服务OLTP</li>
+<li>副本用MVCC服务OLAP</li>
+<li>异步复制保持一致性</li>
+</ul>
+<h3 id="544">5.4.4 机器学习驱动的优化</h3>
+<p><strong>预测模型</strong>：</p>
+<ul>
+<li>预测事务访问模式</li>
+<li>估计冲突概率</li>
+<li>选择最优并发控制策略</li>
+</ul>
+<p><strong>在线学习</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">特征向量</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">事务类型</span><span class="p">,</span>
+    <span class="n">访问数据量</span><span class="p">,</span>
+    <span class="n">读写比例</span><span class="p">,</span>
+    <span class="n">历史冲突率</span><span class="p">,</span>
+    <span class="n">当前系统负载</span>
+<span class="p">]</span>
+<span class="n">策略</span> <span class="o">=</span> <span class="n">ML_Model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">特征向量</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>强化学习应用</strong>：</p>
+<ul>
+<li>状态：系统性能指标</li>
+<li>动作：并发控制策略选择</li>
+<li>奖励：吞吐量提升 - 中止代价</li>
+</ul>
+<h2 id="55">5.5 热点数据处理</h2>
+<p>热点数据是指被频繁访问的数据项，它们往往成为系统的性能瓶颈。有效的热点处理策略对于维持系统的可扩展性至关重要。</p>
+<h3 id="551">5.5.1 热点检测机制</h3>
+<p><strong>访问频率统计</strong>：</p>
+<div class="codehilite"><pre><span></span><code>每个数据项维护：
+
+<span class="k">-</span> access_count：访问计数
+<span class="k">-</span> last_access_time：最后访问时间
+<span class="k">-</span> access_pattern：访问模式（读/写比例）
+
+热点判定：
+if access_count &gt; threshold * avg_access_count:
+    标记为热点
+</code></pre></div>
+
+<p><strong>滑动窗口算法</strong>：</p>
+<div class="codehilite"><pre><span></span><code>维护最近N秒的访问历史
+使用指数衰减权重：weight = e^(-λ <span class="gs">* age)</span>
+<span class="gs">热度分数 = Σ(access_i *</span> weight_i)
+</code></pre></div>
+
+<p><strong>自适应阈值</strong>：</p>
+<ul>
+<li>动态调整热点阈值</li>
+<li>考虑系统负载和响应时间</li>
+<li>避免过度识别或遗漏</li>
+</ul>
+<p><strong>分布式热点检测</strong>：</p>
+<ul>
+<li>本地检测 + 全局聚合</li>
+<li>使用Gossip协议传播热点信息</li>
+<li>延迟容忍的最终一致性</li>
+</ul>
+<h3 id="552">5.5.2 缓解策略</h3>
+<p><strong>1. 数据分片（Sharding）</strong>：</p>
+<div class="codehilite"><pre><span></span><code>原始热点：Counter X
+分片方案：X → [X1, X2, ..., Xn]
+
+写操作：随机选择分片Xi进行更新
+读操作：Sum(X1, X2, ..., Xn)
+</code></pre></div>
+
+<p><strong>优势</strong>：分散写压力
+<strong>劣势</strong>：读操作开销增加</p>
+<p><strong>2. 缓存层优化</strong>：
+- 多级缓存架构
+- 热点数据优先缓存
+- 写穿透（Write-through）vs 写回（Write-back）</p>
+<p><strong>3. 乐观锁升级</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">if</span><span class="w"> </span>检测到热点:
+<span class="w">    </span>从悲观锁切换到<span class="nv">OCC</span>
+<span class="w">    </span>使用批量验证减少开销
+</code></pre></div>
+
+<p><strong>4. 读写分离</strong>：
+- 主节点处理写
+- 多个副本分担读
+- 异步复制保持最终一致性</p>
+<h3 id="553">5.5.3 分区与复制技术</h3>
+<p><strong>动态分区</strong>：</p>
+<div class="codehilite"><pre><span></span><code>监控分区负载
+<span class="k">if</span><span class="w"> </span>负载不均衡:
+<span class="w">    </span>识别热点键范围
+<span class="w">    </span>创建新分区
+<span class="w">    </span>迁移部分数据
+<span class="w">    </span>更新路由表
+</code></pre></div>
+
+<p><strong>智能复制</strong>：</p>
+<ul>
+<li>热点数据增加副本数</li>
+<li>冷数据减少副本以节省空间</li>
+<li>基于访问模式的副本放置</li>
+</ul>
+<p><strong>一致性哈希优化</strong>：</p>
+<div class="codehilite"><pre><span></span><code>虚拟节点映射：
+热点数据 → 更多虚拟节点
+均匀分布负载
+</code></pre></div>
+
+<h3 id="554">5.5.4 应用层优化</h3>
+<p><strong>批量处理</strong>：</p>
+<div class="codehilite"><pre><span></span><code>收集时间窗口内的请求
+批量执行：
+UPDATE counter SET value = value + batch_sum
+</code></pre></div>
+
+<p><strong>请求合并</strong>：</p>
+<ul>
+<li>识别相同的查询</li>
+<li>只执行一次，结果共享</li>
+<li>减少数据库压力</li>
+</ul>
+<p><strong>限流与降级</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">if</span><span class="w"> </span>访问频率<span class="w"> </span><span class="o">&gt;</span><span class="w"> </span>限制:
+<span class="w">    </span>返回缓存结果
+<span class="w">    </span>或返回降级响应
+</code></pre></div>
+
+<p><strong>异步处理</strong>：</p>
+<ul>
+<li>将更新操作加入队列</li>
+<li>批量处理队列中的更新</li>
+<li>适合容忍延迟的场景</li>
+</ul>
+<h3 id="555">5.5.5 特定场景优化</h3>
+<p><strong>计数器场景</strong>：</p>
+<ul>
+<li>使用HyperLogLog近似计数</li>
+<li>分片计数器 + 定期合并</li>
+<li>Redis/Memcached作为计数缓存</li>
+</ul>
+<p><strong>排行榜场景</strong>：</p>
+<ul>
+<li>使用跳表或B+树维护有序集合</li>
+<li>分层排行榜（全局Top + 分组Top）</li>
+<li>延迟更新 + 批量重算</li>
+</ul>
+<p><strong>库存扣减</strong>：</p>
+<ul>
+<li>预扣减 + 异步确认</li>
+<li>分段库存管理</li>
+<li>使用信号量控制并发</li>
+</ul>
+<p><strong>秒杀场景</strong>：</p>
+<ul>
+<li>令牌桶限流</li>
+<li>预生成订单号</li>
+<li>队列化处理</li>
+</ul>
+<p><strong>Rule of Thumb</strong>：</p>
+<ul>
+<li>热点阈值：访问频率 &gt; 10倍平均值</li>
+<li>分片数量：√(预期并发数)</li>
+<li>缓存命中率目标：&gt; 95% for 热点数据</li>
+<li>副本数量：ceil(读QPS / 单副本容量)</li>
+</ul>
+<h2 id="_3">本章小结</h2>
+<p>并发控制是数据库系统保证事务正确执行的核心机制。本章深入探讨了多种并发控制策略：</p>
+<h3 id="_4">核心概念回顾</h3>
+<ol>
+<li>
+<p><strong>锁管理器设计</strong>：
+   - 多粒度锁协议通过意向锁减少锁检查开销
+   - 锁升级机制平衡并发度和管理开销
+   - 死锁检测与处理确保系统进展</p>
+</li>
+<li>
+<p><strong>乐观并发控制（OCC）</strong>：
+   - 三阶段协议：读-验证-写
+   - 适合低冲突工作负载
+   - 验证算法决定性能表现</p>
+</li>
+<li>
+<p><strong>时间戳排序（TO）</strong>：
+   - 通过时间戳确定序列化顺序
+   - 无死锁但可能导致级联中止
+   - MVTO提供更好的并发性</p>
+</li>
+<li>
+<p><strong>混合策略</strong>：
+   - 自适应选择最优策略
+   - 分区级策略定制
+   - 机器学习驱动的优化</p>
+</li>
+<li>
+<p><strong>热点处理</strong>：
+   - 检测、缓解、优化三步走
+   - 分片和复制技术分散负载
+   - 应用层优化减少数据库压力</p>
+</li>
+</ol>
+<h3 id="_5">关键公式与算法</h3>
+<p><strong>并发度估算</strong>：
+$$\text{Concurrency} = \frac{N}{1 + \alpha \cdot (N-1)}$$
+其中N是并发事务数，α是冲突概率</p>
+<p><strong>最优锁粒度选择</strong>：
+$$\text{Granularity} = \arg\min_{g} \left( \text{LockOverhead}(g) + \text{ConflictCost}(g) \right)$$
+<strong>OCC中止率预测</strong>：
+$$P_{abort} = 1 - (1 - p)^{n-1}$$
+其中p是单个操作冲突概率，n是事务操作数</p>
+<p><strong>热点分片数量</strong>：
+$$\text{Shards} = \lceil \sqrt{\text{ExpectedConcurrency}} \rceil$$</p>
+<h3 id="_6">设计决策指南</h3>
+<p>| 场景 | 推荐策略 | 原因 |</p>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>推荐策略</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>短事务、低冲突</td>
+<td>OCC</td>
+<td>无锁开销，高吞吐量</td>
+</tr>
+<tr>
+<td>高冲突OLTP</td>
+<td>2PL + 细粒度锁</td>
+<td>避免大量重试</td>
+</tr>
+<tr>
+<td>只读查询为主</td>
+<td>MVCC</td>
+<td>读不阻塞写</td>
+</tr>
+<tr>
+<td>混合负载</td>
+<td>自适应/分区策略</td>
+<td>针对性优化</td>
+</tr>
+<tr>
+<td>存在热点</td>
+<td>分片 + 缓存</td>
+<td>分散负载</td>
+</tr>
+</tbody>
+</table>
+<h2 id="_7">练习题</h2>
+<h3 id="_8">基础题</h3>
+<p><strong>练习5.1</strong> 锁兼容性矩阵
+给定事务序列：</p>
+<ul>
+<li>T1: S(A), S(B)</li>
+<li>T2: X(B), X(C) </li>
+<li>T3: S(C), X(A)</li>
+</ul>
+<p>使用二阶段锁协议，判断哪些操作会被阻塞？画出等待图。</p>
+<p><em>提示：按时间顺序分析每个操作的锁请求</em></p>
+<details>
+<summary>参考答案</summary>
+<p>执行序列分析：</p>
+<ol>
+<li>T1: S(A) - 成功</li>
+<li>T1: S(B) - 成功</li>
+<li>T2: X(B) - 阻塞（T1持有S(B)）</li>
+<li>T3: S(C) - 成功</li>
+<li>T3: X(A) - 阻塞（T1持有S(A)）</li>
+</ol>
+<p>等待图：T2 → T1, T3 → T1
+无环，不存在死锁。</p>
+<p>T1提交后：</p>
+<ul>
+<li>T2获得X(B)，继续执行X(C) - 阻塞（T3持有S(C)）</li>
+<li>T3获得X(A)</li>
+</ul>
+<p>最终等待图：T2 → T3</p>
+</details>
+<p><strong>练习5.2</strong> OCC验证
+考虑三个事务的时间戳和操作：</p>
+<ul>
+<li>T1(ts=1): R(A), W(B)</li>
+<li>T2(ts=2): R(B), W(C)</li>
+<li>T3(ts=3): R(C), W(A)</li>
+</ul>
+<p>如果T2先验证，T3后验证，使用向后验证算法，哪个事务会被中止？</p>
+<p><em>提示：检查读集与已提交事务写集的交集</em></p>
+<details>
+<summary>参考答案</summary>
+<p>T2验证时：</p>
+<ul>
+<li>检查T1的写集{B}与T2的读集{B}</li>
+<li>有交集，T2应该中止</li>
+</ul>
+<p>如果T2通过验证（假设T1未提交）：
+T3验证时：</p>
+<ul>
+<li>检查T2的写集{C}与T3的读集{C}</li>
+<li>有交集，T3应该中止</li>
+</ul>
+<p>结论：在向后验证中，T2和T3都可能被中止，取决于验证时机。</p>
+</details>
+<p><strong>练习5.3</strong> 时间戳排序
+给定数据项初始时间戳：WTS(X)=0, RTS(X)=0
+事务序列：</p>
+<ul>
+<li>T1(ts=10): R(X)</li>
+<li>T2(ts=20): W(X)</li>
+<li>T3(ts=15): R(X)</li>
+<li>T4(ts=25): W(X)</li>
+</ul>
+<p>哪些操作会被拒绝？</p>
+<p><em>提示：比较事务时间戳与数据项时间戳</em></p>
+<details>
+<summary>参考答案</summary>
+<ol>
+<li>T1(10): R(X) - 成功，RTS(X)=10</li>
+<li>T2(20): W(X) - 成功，WTS(X)=20</li>
+<li>T3(15): R(X) - 失败（TS(T3)=15 &lt; WTS(X)=20）</li>
+<li>T4(25): W(X) - 成功，WTS(X)=25</li>
+</ol>
+<p>T3被中止，因为它试图读取"未来"的数据。</p>
+</details>
+<h3 id="_9">挑战题</h3>
+<p><strong>练习5.4</strong> 混合并发控制设计
+设计一个自适应并发控制系统，根据以下指标动态切换策略：</p>
+<ul>
+<li>事务中止率</li>
+<li>平均响应时间</li>
+<li>系统吞吐量</li>
+</ul>
+<p>要求：给出状态转换图和切换算法伪代码。</p>
+<p><em>提示：考虑滞后效应避免频繁切换</em></p>
+<details>
+<summary>参考答案</summary>
+<p>状态转换图：</p>
+<div class="codehilite"><pre><span></span><code>      中止率&gt;30%
+2PL ←----------→ OCC
+     ↑         ↓
+     |中止率&lt;5%|
+     ↓         ↑
+    MVTO ←----→ TO
+      吞吐量优先
+</code></pre></div>
+
+<p>切换算法：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">adaptive_cc_selector</span><span class="p">():</span>
+    <span class="n">history</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">current_strategy</span> <span class="o">=</span> <span class="s2">&quot;2PL&quot;</span>
+
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">metrics</span> <span class="o">=</span> <span class="n">collect_metrics</span><span class="p">()</span>
+        <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">metrics</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">history</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">WINDOW_SIZE</span><span class="p">:</span>
+            <span class="k">continue</span>
+
+        <span class="n">avg_abort_rate</span> <span class="o">=</span> <span class="n">average</span><span class="p">(</span><span class="n">history</span><span class="p">,</span> <span class="s1">&#39;abort_rate&#39;</span><span class="p">)</span>
+        <span class="n">avg_response_time</span> <span class="o">=</span> <span class="n">average</span><span class="p">(</span><span class="n">history</span><span class="p">,</span> <span class="s1">&#39;response_time&#39;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">current_strategy</span> <span class="o">==</span> <span class="s2">&quot;2PL&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">avg_abort_rate</span> <span class="o">&lt;</span> <span class="mf">0.05</span> <span class="ow">and</span> <span class="n">read_ratio</span> <span class="o">&gt;</span> <span class="mf">0.8</span><span class="p">:</span>
+                <span class="n">switch_to</span><span class="p">(</span><span class="s2">&quot;OCC&quot;</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">long_transactions</span> <span class="o">&gt;</span> <span class="mf">0.3</span><span class="p">:</span>
+                <span class="n">switch_to</span><span class="p">(</span><span class="s2">&quot;MVTO&quot;</span><span class="p">)</span>
+
+        <span class="k">elif</span> <span class="n">current_strategy</span> <span class="o">==</span> <span class="s2">&quot;OCC&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">avg_abort_rate</span> <span class="o">&gt;</span> <span class="mf">0.3</span><span class="p">:</span>
+                <span class="n">switch_to</span><span class="p">(</span><span class="s2">&quot;2PL&quot;</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">version_overhead</span> <span class="o">&gt;</span> <span class="n">threshold</span><span class="p">:</span>
+                <span class="n">switch_to</span><span class="p">(</span><span class="s2">&quot;TO&quot;</span><span class="p">)</span>
+
+        <span class="c1"># 防止频繁切换</span>
+        <span class="k">if</span> <span class="n">time_since_last_switch</span> <span class="o">&lt;</span> <span class="n">MIN_INTERVAL</span><span class="p">:</span>
+            <span class="k">continue</span>
+</code></pre></div>
+
+</details>
+<p><strong>练习5.5</strong> 热点优化方案
+某电商系统的商品库存表成为热点，每秒10000次扣减操作。设计一个综合优化方案，包括：</p>
+<ol>
+<li>数据结构设计</li>
+<li>并发控制策略</li>
+<li>缓存方案</li>
+<li>降级策略</li>
+</ol>
+<p><em>提示：考虑最终一致性的可接受性</em></p>
+<details>
+<summary>参考答案</summary>
+<p>综合方案：</p>
+<ol>
+<li><strong>数据结构设计</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- 主库存表</span>
+<span class="k">CREATE</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">inventory_main</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="n">sku_id</span><span class="w"> </span><span class="nb">BIGINT</span><span class="w"> </span><span class="k">PRIMARY</span><span class="w"> </span><span class="k">KEY</span><span class="p">,</span>
+<span class="w">    </span><span class="n">total_stock</span><span class="w"> </span><span class="nb">INT</span><span class="p">,</span>
+<span class="w">    </span><span class="n">reserved</span><span class="w"> </span><span class="nb">INT</span><span class="p">,</span>
+<span class="w">    </span><span class="k">version</span><span class="w"> </span><span class="nb">BIGINT</span>
+<span class="p">);</span>
+
+<span class="c1">-- 分片库存表</span>
+<span class="k">CREATE</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">inventory_shard</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="n">sku_id</span><span class="w"> </span><span class="nb">BIGINT</span><span class="p">,</span>
+<span class="w">    </span><span class="n">shard_id</span><span class="w"> </span><span class="nb">INT</span><span class="p">,</span>
+<span class="w">    </span><span class="n">stock</span><span class="w"> </span><span class="nb">INT</span><span class="p">,</span>
+<span class="w">    </span><span class="k">PRIMARY</span><span class="w"> </span><span class="k">KEY</span><span class="w"> </span><span class="p">(</span><span class="n">sku_id</span><span class="p">,</span><span class="w"> </span><span class="n">shard_id</span><span class="p">)</span>
+<span class="p">);</span>
+</code></pre></div>
+
+<ol start="2">
+<li>
+<p><strong>并发控制策略</strong>：
+- 读操作：MVCC快照读
+- 预扣减：OCC + 批量提交
+- 最终扣减：分布式事务</p>
+</li>
+<li>
+<p><strong>缓存方案</strong>：</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">L1</span><span class="o">:</span><span class="w"> </span><span class="err">本地缓存（</span><span class="mi">10</span><span class="n">ms</span><span class="w"> </span><span class="n">TTL</span><span class="err">）</span>
+<span class="n">L2</span><span class="o">:</span><span class="w"> </span><span class="n">Redis</span><span class="err">（</span><span class="mi">100</span><span class="n">ms</span><span class="w"> </span><span class="n">TTL</span><span class="err">）</span>
+<span class="n">L3</span><span class="o">:</span><span class="w"> </span><span class="err">数据库</span>
+
+<span class="err">写路径：异步写入</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="err">批量合并</span>
+<span class="err">读路径：多级缓存</span><span class="n">fallback</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>降级策略</strong>：
+- 限流：令牌桶算法
+- 降级：返回"可能有货"，异步确认
+- 熔断：队列满时直接失败</li>
+</ol>
+</details>
+<p><strong>练习5.6</strong> 死锁预防算法
+实现Wait-Die和Wound-Wait死锁预防算法，分析它们的优缺点。</p>
+<p><em>提示：基于时间戳的优先级</em></p>
+<details>
+<summary>参考答案</summary>
+<p>Wait-Die算法：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">wait_die</span><span class="p">(</span><span class="n">T_requesting</span><span class="p">,</span> <span class="n">T_holding</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">timestamp</span><span class="p">(</span><span class="n">T_requesting</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">timestamp</span><span class="p">(</span><span class="n">T_holding</span><span class="p">):</span>
+        <span class="c1"># 老事务等待年轻事务</span>
+        <span class="n">wait</span><span class="p">()</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># 年轻事务死亡（中止）</span>
+        <span class="n">abort</span><span class="p">(</span><span class="n">T_requesting</span><span class="p">)</span>
+</code></pre></div>
+
+<p>Wound-Wait算法：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">wound_wait</span><span class="p">(</span><span class="n">T_requesting</span><span class="p">,</span> <span class="n">T_holding</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">timestamp</span><span class="p">(</span><span class="n">T_requesting</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">timestamp</span><span class="p">(</span><span class="n">T_holding</span><span class="p">):</span>
+        <span class="c1"># 老事务伤害年轻事务</span>
+        <span class="n">abort</span><span class="p">(</span><span class="n">T_holding</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># 年轻事务等待</span>
+        <span class="n">wait</span><span class="p">()</span>
+</code></pre></div>
+
+<p>比较分析：</p>
+<ul>
+<li>Wait-Die：年轻事务频繁重启，但无级联中止</li>
+<li>Wound-Wait：减少重启，但可能级联中止</li>
+<li>两者都保证无死锁和无饥饿</li>
+</ul>
+</details>
+<p><strong>练习5.7</strong> MVCC垃圾回收
+设计一个MVCC系统的垃圾回收算法，需要考虑：</p>
+<ul>
+<li>确定哪些版本可以安全删除</li>
+<li>最小化对活跃事务的影响</li>
+<li>处理长事务问题</li>
+</ul>
+<p><em>提示：维护活跃事务的最小时间戳</em></p>
+<details>
+<summary>参考答案</summary>
+<p>垃圾回收算法：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">MVCCGarbageCollector</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">min_active_ts</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">version_chains</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">def</span> <span class="nf">update_min_active_ts</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="n">active_transactions</span> <span class="o">=</span> <span class="n">get_active_transactions</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">active_transactions</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">min_active_ts</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">start_ts</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">active_transactions</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">min_active_ts</span> <span class="o">=</span> <span class="n">current_timestamp</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">collect_garbage</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">update_min_active_ts</span><span class="p">()</span>
+
+        <span class="k">for</span> <span class="n">item_id</span><span class="p">,</span> <span class="n">versions</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">version_chains</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="c1"># 保留最新版本</span>
+            <span class="n">keep_latest</span> <span class="o">=</span> <span class="kc">True</span>
+
+            <span class="c1"># 按时间戳降序排序</span>
+            <span class="n">sorted_versions</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">versions</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="n">v</span><span class="o">.</span><span class="n">ts</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+            <span class="k">for</span> <span class="n">version</span> <span class="ow">in</span> <span class="n">sorted_versions</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">keep_latest</span><span class="p">:</span>
+                    <span class="n">keep_latest</span> <span class="o">=</span> <span class="kc">False</span>
+                    <span class="k">continue</span>
+
+                <span class="c1"># 如果版本时间戳小于最小活跃事务时间戳</span>
+                <span class="k">if</span> <span class="n">version</span><span class="o">.</span><span class="n">ts</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">min_active_ts</span><span class="p">:</span>
+                    <span class="c1"># 检查是否有更新的版本</span>
+                    <span class="k">if</span> <span class="n">has_newer_version</span><span class="p">(</span><span class="n">version</span><span class="p">):</span>
+                        <span class="n">mark_for_deletion</span><span class="p">(</span><span class="n">version</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">handle_long_transactions</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">txn</span> <span class="ow">in</span> <span class="n">get_active_transactions</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">txn</span><span class="o">.</span><span class="n">duration</span> <span class="o">&gt;</span> <span class="n">LONG_TXN_THRESHOLD</span><span class="p">:</span>
+                <span class="c1"># 强制创建快照</span>
+                <span class="n">create_snapshot_for_transaction</span><span class="p">(</span><span class="n">txn</span><span class="p">)</span>
+                <span class="c1"># 允许GC继续</span>
+                <span class="n">exclude_from_min_ts_calculation</span><span class="p">(</span><span class="n">txn</span><span class="p">)</span>
+</code></pre></div>
+
+<p>优化策略：</p>
+<ol>
+<li>后台异步GC</li>
+<li>分区独立GC</li>
+<li>自适应GC频率</li>
+</ol>
+</details>
+<h2 id="_10">常见陷阱与错误</h2>
+<h3 id="1">1. 锁粒度选择不当</h3>
+<p><strong>错误</strong>：盲目使用细粒度锁</p>
+<div class="codehilite"><pre><span></span><code>问题：管理开销超过并发收益
+症状：CPU利用率高但吞吐量低
+</code></pre></div>
+
+<p><strong>正确做法</strong>：根据访问模式选择合适粒度</p>
+<h3 id="2">2. 忽视锁升级的副作用</h3>
+<p><strong>错误</strong>：频繁触发锁升级</p>
+<div class="codehilite"><pre><span></span><code>问题：突然的并发度下降
+症状：性能抖动
+</code></pre></div>
+
+<p><strong>正确做法</strong>：监控锁升级频率，调整阈值或优化查询</p>
+<h3 id="3-occ">3. OCC重试风暴</h3>
+<p><strong>错误</strong>：高冲突场景使用OCC</p>
+<div class="codehilite"><pre><span></span><code>问题：大量事务反复重试
+症状：延迟激增，CPU空转
+</code></pre></div>
+
+<p><strong>正确做法</strong>：设置重试上限，自动降级到悲观锁</p>
+<h3 id="4">4. 时间戳分配瓶颈</h3>
+<p><strong>错误</strong>：使用全局计数器</p>
+<div class="codehilite"><pre><span></span><code>问题：成为系统瓶颈
+症状：所有事务在时间戳分配处排队
+</code></pre></div>
+
+<p><strong>正确做法</strong>：使用分布式时间戳或混合方案</p>
+<h3 id="5-mvcc">5. MVCC版本链过长</h3>
+<p><strong>错误</strong>：不及时回收旧版本</p>
+<div class="codehilite"><pre><span></span><code>问题：内存爆炸，查询性能下降
+症状：版本链遍历时间增长
+</code></pre></div>
+
+<p><strong>正确做法</strong>：积极的垃圾回收，限制长事务</p>
+<h3 id="6">6. 死锁检测开销过大</h3>
+<p><strong>错误</strong>：每次锁请求都检测死锁</p>
+<div class="codehilite"><pre><span></span><code>问题：O(n²)复杂度导致性能问题
+症状：锁管理器成为瓶颈
+</code></pre></div>
+
+<p><strong>正确做法</strong>：周期性检测或使用超时机制</p>
+<h3 id="7">7. 热点识别滞后</h3>
+<p><strong>错误</strong>：静态阈值判断热点</p>
+<div class="codehilite"><pre><span></span><code>问题：无法适应负载变化
+症状：真正的热点未被识别
+</code></pre></div>
+
+<p><strong>正确做法</strong>：动态阈值 + 预测模型</p>
+<h3 id="8">8. 缓存一致性问题</h3>
+<p><strong>错误</strong>：缓存与数据库不一致</p>
+<div class="codehilite"><pre><span></span><code>问题：读到过期数据
+症状：业务逻辑错误
+</code></pre></div>
+
+<p><strong>正确做法</strong>：Cache-Aside模式 + 版本号验证</p>
+<h3 id="_11">调试技巧</h3>
+<ol>
+<li>
+<p><strong>性能诊断</strong>：
+   - 监控锁等待时间分布
+   - 跟踪事务中止原因
+   - 分析热点数据访问模式</p>
+</li>
+<li>
+<p><strong>工具使用</strong>：
+   - <code>SHOW ENGINE INNODB STATUS</code>查看锁信息
+   - 系统表查询活跃事务
+   - 火焰图分析锁竞争</p>
+</li>
+<li>
+<p><strong>测试方法</strong>：
+   - 压力测试不同并发级别
+   - 模拟各种冲突场景
+   - 长事务影响测试</p>
+</li>
+</ol>
+<p>记住：并发控制没有银弹，理解工作负载特征是选择正确策略的关键。</p>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter4.html" class="nav-link prev">← 第4章：事务处理</a><a href="chapter6.html" class="nav-link next">第6章：分布式基础 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

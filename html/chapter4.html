@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第4章：事务处理</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item " >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">数据库系统深度解析</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第1章：数据库系统架构</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第2章：存储与索引结构</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第3章：查询处理与优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item active" >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第4章：事务处理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第5章：并发控制</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第6章：分布式基础</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第7章：分布式事务</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第8章：分布式查询处理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第9章：NoSQL数据库</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第10章：内存数据库</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter11.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第11章：向量数据库与相似性搜索</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter12.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第12章：机器学习工作负载优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="4">第4章：事务处理</h1>
+<h2 id="_1">开篇段落</h2>
+<p>事务是数据库系统的核心抽象之一，它将一系列数据库操作封装为一个逻辑单元，确保即使在并发访问和系统故障的情况下，数据的一致性和完整性也能得到保证。本章将深入探讨事务处理的实现机制，从ACID属性的底层实现到各种并发控制策略的权衡。我们将剖析不同隔离级别的实现细节，比较MVCC与2PL两种主流并发控制方案，并探讨死锁处理和长事务优化等实际问题。通过本章学习，您将掌握设计和优化高并发事务系统所需的核心知识。</p>
+<h2 id="acid">ACID深度解析</h2>
+<h3 id="atomicity">原子性（Atomicity）</h3>
+<p>原子性保证事务中的所有操作要么全部成功，要么全部失败。这个看似简单的属性，其实现涉及复杂的日志和恢复机制。在现代数据库系统中，原子性的实现不仅要考虑单机故障，还要应对分布式环境下的部分失败问题。</p>
+<h4 id="_2">实现机制</h4>
+<p><strong>撤销日志（Undo Log）</strong>：记录事务修改前的数据值，用于回滚未提交的事务。</p>
+<div class="codehilite"><pre><span></span><code><span class="err">事务执行流程：</span>
+
+<span class="mi">1</span><span class="p">.</span> <span class="kr">BEGIN</span> <span class="n">TRANSACTION</span>
+<span class="mi">2</span><span class="p">.</span> <span class="err">写入</span><span class="n">undo</span> <span class="n">log</span><span class="p">:</span> <span class="o">&lt;</span><span class="n">T1</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">old_value</span><span class="o">&gt;</span>
+<span class="mi">3</span><span class="p">.</span> <span class="err">修改数据页</span><span class="p">:</span> <span class="n">X</span> <span class="o">=</span> <span class="n">new_value</span>
+<span class="mi">4</span><span class="p">.</span> <span class="err">如果</span><span class="n">COMMIT</span><span class="p">:</span> <span class="err">清理</span><span class="n">undo</span> <span class="n">log</span>
+   <span class="err">如果</span><span class="n">ABORT</span><span class="p">:</span> <span class="err">使用</span><span class="n">undo</span> <span class="n">log恢复原值</span>
+
+<span class="n">Undo</span> <span class="n">Log结构</span><span class="err">：</span>
+<span class="err">┌────────────┬────────────┬──────────┬────────────┬──────────┐</span>
+<span class="err">│</span> <span class="n">Transaction</span><span class="err">│</span> <span class="n">Page</span> <span class="n">ID</span>    <span class="err">│</span> <span class="n">Offset</span>   <span class="err">│</span> <span class="n">Old</span> <span class="n">Value</span>  <span class="err">│</span> <span class="n">Timestamp</span><span class="err">│</span>
+<span class="err">│</span> <span class="n">ID</span>         <span class="err">│</span>            <span class="err">│</span>          <span class="err">│</span>            <span class="err">│</span>          <span class="err">│</span>
+<span class="err">├────────────┼────────────┼──────────┼────────────┼──────────┤</span>
+<span class="err">│</span> <span class="n">T1</span>         <span class="err">│</span> <span class="n">Page_100</span>   <span class="err">│</span> <span class="mi">512</span>      <span class="err">│</span> <span class="s">&quot;Alice&quot;</span>    <span class="err">│</span> <span class="n">t1</span>       <span class="err">│</span>
+<span class="err">│</span> <span class="n">T1</span>         <span class="err">│</span> <span class="n">Page_100</span>   <span class="err">│</span> <span class="mi">1024</span>     <span class="err">│</span> <span class="mi">1000</span>       <span class="err">│</span> <span class="n">t2</span>       <span class="err">│</span>
+<span class="err">│</span> <span class="n">T2</span>         <span class="err">│</span> <span class="n">Page_200</span>   <span class="err">│</span> <span class="mi">256</span>      <span class="err">│</span> <span class="n">NULL</span>       <span class="err">│</span> <span class="n">t3</span>       <span class="err">│</span>
+<span class="err">└────────────┴────────────┴──────────┴────────────┴──────────┘</span>
+</code></pre></div>
+
+<p><strong>重做日志（Redo Log）</strong>：记录事务修改后的数据值，用于崩溃恢复时重放已提交事务。</p>
+<div class="codehilite"><pre><span></span><code>WAL协议（Write-Ahead Logging）：
+
+1. 修改前先写日志
+2. 日志必须在数据页之前持久化
+3. 提交时强制刷新日志（而非数据页）
+
+日志序列号（LSN）机制：
+
+<span class="k">-</span> 每个日志记录分配递增的LSN
+<span class="k">-</span> 数据页记录最后修改的LSN（PageLSN）
+<span class="k">-</span> 恢复时：如果LogLSN &gt; PageLSN，则需要重做
+
+Redo Log格式：
+┌─────┬──────────┬──────────┬────────────┬────────────┬─────────┐
+│ LSN │ Type     │ Trans ID │ Page ID    │ New Value  │ Checksum│
+├─────┼──────────┼──────────┼────────────┼────────────┼─────────┤
+│ 100 │ UPDATE   │ T1       │ Page_100   │ &quot;Bob&quot;      │ CRC32   │
+│ 101 │ INSERT   │ T2       │ Page_200   │ Row_data   │ CRC32   │
+│ 102 │ COMMIT   │ T1       │ -          │ -          │ CRC32   │
+└─────┴──────────┴──────────┴────────────┴────────────┴─────────┘
+</code></pre></div>
+
+<h4 id="_3">日志管理策略</h4>
+<p><strong>日志缓冲区管理</strong>：</p>
+<div class="codehilite"><pre><span></span><code>内存中的日志缓冲区：
+┌─────────────────────────────────┐
+│        Log Buffer (8MB)         │
+├─────────────────────────────────┤
+│ ████████████░░░░░░░░░░░░░░░░░░ │
+│   ^         ^                   │
+│   |         |                   │
+│   写入位置   刷盘位置           │
+└─────────────────────────────────┘
+
+刷盘策略：
+
+1. 事务提交时（强制刷盘）
+2. 日志缓冲区满
+3. 定期刷盘（如每秒）
+4. 检查点触发
+</code></pre></div>
+
+<p><strong>组提交（Group Commit）优化</strong>：</p>
+<div class="codehilite"><pre><span></span><code>传统方式（每事务一次fsync）：
+T1: Write Log → fsync() → Return
+T2: Wait → Write Log → fsync() → Return
+T3: Wait → Wait → Write Log → fsync() → Return
+总时间：3 × fsync_time
+
+组提交方式：
+T1, T2, T3: Write Log → 
+Leader(T1): fsync() → 唤醒T2, T3
+总时间：1 × fsync_time
+
+性能提升：batch_size × (fsync_time - log_write_time)
+</code></pre></div>
+
+<h4 id="_4">原子性保证级别</h4>
+<div class="codehilite"><pre><span></span><code>不同故障场景下的原子性保证：
+
+1. 应用程序崩溃：
+   - 数据库继续运行
+   - 未提交事务自动回滚
+   - 已提交事务保持不变
+
+2. 数据库进程崩溃：
+   - 重启时执行崩溃恢复
+   - REDO：重放已提交事务
+   - UNDO：回滚未提交事务
+
+3. 操作系统崩溃：
+   - 依赖WAL持久化
+   - 重启后完整恢复
+
+4. 硬件故障（磁盘损坏）：
+   - 需要备份或复制
+   - RAID保护
+   - 异地备份
+
+5. 数据中心故障：
+   - 地理复制
+   - 多活架构
+</code></pre></div>
+
+<p><strong>Rule of Thumb</strong>: </p>
+<ul>
+<li>Undo log的大小与活跃事务数量成正比</li>
+<li>Redo log的大小与事务吞吐量成正比</li>
+<li>典型配置：redo log大小 = 峰值TPS × 检查点间隔 × 平均事务大小</li>
+<li>日志文件数量：至少3个轮转使用</li>
+<li>组提交批次大小：10-100个事务（取决于负载）</li>
+</ul>
+<h3 id="consistency">一致性（Consistency）</h3>
+<p>一致性确保事务将数据库从一个一致状态转换到另一个一致状态，不违反任何完整性约束。这是ACID中唯一需要应用程序参与的属性，数据库提供机制，应用定义策略。</p>
+<h4 id="_5">约束类型与检查时机</h4>
+<ol>
+<li><strong>立即约束（Immediate Constraints）</strong>：每个语句执行后立即检查</li>
+<li><strong>延迟约束（Deferred Constraints）</strong>：事务提交时检查</li>
+<li><strong>级联约束（Cascading Constraints）</strong>：触发器和外键级联</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>约束层次结构：
+┌─────────────────────────────────────────┐
+│          应用层约束                     │
+│    （业务规则、领域逻辑）               │
+├─────────────────────────────────────────┤
+│          数据库约束                     │
+│  ┌─────────────────────────────────┐   │
+│  │ 声明式约束                      │   │
+│  │ - PRIMARY KEY                   │   │
+│  │ - UNIQUE                        │   │
+│  │ - FOREIGN KEY                   │   │
+│  │ - CHECK                         │   │
+│  │ - NOT NULL                      │   │
+│  ├─────────────────────────────────┤   │
+│  │ 程序式约束                      │   │
+│  │ - 触发器（Triggers）            │   │
+│  │ - 存储过程（Stored Procedures） │   │
+│  └─────────────────────────────────┘   │
+└─────────────────────────────────────────┘
+
+约束检查开销分析：
+
+- 主键/唯一性: O(log n) - 索引查找
+- 外键: O(log n) × 关联表数量
+- CHECK约束: O(1) - 表达式计算
+- 触发器: 取决于触发器逻辑复杂度
+</code></pre></div>
+
+<h4 id="_6">约束检查实现</h4>
+<p><strong>唯一性约束的并发检查</strong>：</p>
+<div class="codehilite"><pre><span></span><code>问题场景：两个并发事务插入相同的唯一值
+
+传统方法（存在竞态条件）：
+T1: CHECK不存在 → INSERT → COMMIT
+T2: CHECK不存在 → INSERT → COMMIT
+结果：违反唯一性约束
+
+解决方案1：预测锁（Predicate Lock）
+T1: LOCK(predicate: value=X) → INSERT
+T2: 等待T1释放锁
+
+解决方案2：唯一索引（实际采用）
+插入时原子性地检查和插入索引项
+使用B+树的并发控制协议保证原子性
+</code></pre></div>
+
+<p><strong>外键约束的高效实现</strong>：</p>
+<div class="codehilite"><pre><span></span><code>外键索引策略：
+┌──────────────┬──────────────┬──────────────┐
+│ 父表（dept） │              │ 子表（emp）  │
+├──────────────┤              ├──────────────┤
+│ PK: dept_id  │&lt;─────────────│ FK: dept_id  │
+│ Index: PK    │              │ Index: FK    │
+└──────────────┘              └──────────────┘
+
+操作影响分析：
+
+1. INSERT子表：需要S锁父表记录（验证存在）
+2. DELETE父表：需要扫描子表（检查引用）
+3. UPDATE父表主键：需要检查+可能级联更新
+
+优化：
+
+<span class="k">-</span> 子表外键列建立索引（加速DELETE/UPDATE父表）
+<span class="k">-</span> 批量操作时临时禁用约束检查
+<span class="k">-</span> 使用软删除避免级联删除
+</code></pre></div>
+
+<h4 id="_7">多版本一致性</h4>
+<div class="codehilite"><pre><span></span><code><span class="n">MVCC下的一致性读取</span><span class="err">：</span>
+
+<span class="n">场景</span><span class="err">：</span><span class="n">计算账户总余额</span>
+<span class="err">┌────────┬─────────┬─────────┬─────────┐</span>
+<span class="err">│</span><span class="w"> </span><span class="n">账户</span><span class="w">   </span><span class="err">│</span><span class="w"> </span><span class="n">V1</span><span class="p">(</span><span class="n">T0</span><span class="p">)</span><span class="w">  </span><span class="err">│</span><span class="w"> </span><span class="n">V2</span><span class="p">(</span><span class="n">T1</span><span class="p">)</span><span class="w">  </span><span class="err">│</span><span class="w"> </span><span class="n">V3</span><span class="p">(</span><span class="n">T2</span><span class="p">)</span><span class="w">  </span><span class="err">│</span>
+<span class="err">├────────┼─────────┼─────────┼─────────┤</span>
+<span class="err">│</span><span class="w"> </span><span class="n">A</span><span class="w">      </span><span class="err">│</span><span class="w"> </span><span class="mi">1000</span><span class="w">    </span><span class="err">│</span><span class="w"> </span><span class="mi">900</span><span class="w">     </span><span class="err">│</span><span class="w"> </span><span class="mi">800</span><span class="w">     </span><span class="err">│</span>
+<span class="err">│</span><span class="w"> </span><span class="n">B</span><span class="w">      </span><span class="err">│</span><span class="w"> </span><span class="mi">2000</span><span class="w">    </span><span class="err">│</span><span class="w"> </span><span class="mi">2100</span><span class="w">    </span><span class="err">│</span><span class="w"> </span><span class="mi">2200</span><span class="w">    </span><span class="err">│</span>
+<span class="err">│</span><span class="w"> </span><span class="n">C</span><span class="w">      </span><span class="err">│</span><span class="w"> </span><span class="mi">3000</span><span class="w">    </span><span class="err">│</span><span class="w"> </span><span class="mi">3000</span><span class="w">    </span><span class="err">│</span><span class="w"> </span><span class="mi">2900</span><span class="w">    </span><span class="err">│</span>
+<span class="err">└────────┴─────────┴─────────┴─────────┘</span>
+
+<span class="n">一致性快照</span><span class="nv">@T1</span><span class="err">：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="n">读取A的V2</span><span class="p">(</span><span class="mi">900</span><span class="p">)</span>
+<span class="o">-</span><span class="w"> </span><span class="n">读取B的V2</span><span class="p">(</span><span class="mi">2100</span><span class="p">)</span><span class="w">  </span>
+<span class="o">-</span><span class="w"> </span><span class="n">读取C的V1</span><span class="p">(</span><span class="mi">3000</span><span class="p">)</span>
+<span class="n">总和</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">6000</span><span class="err">（</span><span class="n">一致的</span><span class="err">）</span>
+
+<span class="n">非一致读取</span><span class="err">（</span><span class="n">无快照</span><span class="err">）：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="n">读取A的V3</span><span class="p">(</span><span class="mi">800</span><span class="p">)</span>
+<span class="o">-</span><span class="w"> </span><span class="n">读取B的V1</span><span class="p">(</span><span class="mi">2000</span><span class="p">)</span>
+<span class="o">-</span><span class="w"> </span><span class="n">读取C的V3</span><span class="p">(</span><span class="mi">2900</span><span class="p">)</span>
+<span class="n">总和</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5700</span><span class="err">（</span><span class="n">不一致</span><span class="err">！）</span>
+</code></pre></div>
+
+<p><strong>优化策略</strong>：</p>
+<ul>
+<li>批量约束检查：累积多个修改后统一检查</li>
+<li>增量维护：只检查受影响的约束</li>
+<li>约束索引：为外键创建索引加速检查</li>
+<li>延迟约束：将检查推迟到事务提交</li>
+<li>约束缓存：缓存常用的约束检查结果</li>
+</ul>
+<h3 id="isolation">隔离性（Isolation）</h3>
+<p>隔离性是ACID中最复杂的属性，涉及并发控制的核心机制。它定义了并发事务之间的可见性边界，直接影响系统的并发性能和正确性。</p>
+<h4 id="_8">异常现象层次</h4>
+<div class="codehilite"><pre><span></span><code><span class="n">异常现象的形式化定义和严重程度</span><span class="err">：</span>
+
+<span class="nl">P0</span><span class="p">:</span><span class="w"> </span><span class="n">脏写</span><span class="err">（</span><span class="n">Dirty</span><span class="w"> </span><span class="k">Write</span><span class="err">）</span>
+<span class="n">w1</span><span class="o">[</span><span class="n">x</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">w2</span><span class="o">[</span><span class="n">x</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">(</span><span class="n">c1</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">a1</span><span class="p">)</span>
+<span class="n">T2覆盖T1未提交的修改</span>
+
+<span class="nl">P1</span><span class="p">:</span><span class="w"> </span><span class="n">脏读</span><span class="err">（</span><span class="n">Dirty</span><span class="w"> </span><span class="k">Read</span><span class="err">）</span><span class="w">  </span>
+<span class="n">w1</span><span class="o">[</span><span class="n">x</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">r2</span><span class="o">[</span><span class="n">x</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">(</span><span class="n">a1</span><span class="p">)</span>
+<span class="n">T2读取T1未提交的修改</span><span class="err">，</span><span class="n">T1随后回滚</span>
+
+<span class="nl">P2</span><span class="p">:</span><span class="w"> </span><span class="n">不可重复读</span><span class="err">（</span><span class="n">Non</span><span class="o">-</span><span class="n">repeatable</span><span class="w"> </span><span class="k">Read</span><span class="err">）</span>
+<span class="n">r1</span><span class="o">[</span><span class="n">x</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">w2</span><span class="o">[</span><span class="n">x</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">c2</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">r1</span><span class="o">[</span><span class="n">x</span><span class="o">]</span>
+<span class="n">T1两次读取同一数据得到不同结果</span>
+
+<span class="nl">P3</span><span class="p">:</span><span class="w"> </span><span class="n">幻读</span><span class="err">（</span><span class="n">Phantom</span><span class="w"> </span><span class="k">Read</span><span class="err">）</span>
+<span class="n">r1</span><span class="o">[</span><span class="n">P</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">w2</span><span class="o">[</span><span class="n">y in P</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">c2</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">r1</span><span class="o">[</span><span class="n">P</span><span class="o">]</span>
+<span class="n">T1的谓词查询两次返回不同记录集</span>
+
+<span class="nl">P4</span><span class="p">:</span><span class="w"> </span><span class="n">写偏斜</span><span class="err">（</span><span class="k">Write</span><span class="w"> </span><span class="n">Skew</span><span class="err">）</span>
+<span class="n">r1</span><span class="o">[</span><span class="n">x</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">r2</span><span class="o">[</span><span class="n">y</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">w1</span><span class="o">[</span><span class="n">y</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">w2</span><span class="o">[</span><span class="n">x</span><span class="o">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">c1</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">c2</span>
+<span class="n">两个事务基于对方将修改的数据做决策</span>
+
+<span class="n">异常严重程度递增</span><span class="err">：</span>
+<span class="n">脏写</span><span class="p">(</span><span class="n">P0</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">脏读</span><span class="p">(</span><span class="n">P1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">不可重复读</span><span class="p">(</span><span class="n">P2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">幻读</span><span class="p">(</span><span class="n">P3</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">写偏斜</span><span class="p">(</span><span class="n">P4</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">只读异常</span>
+</code></pre></div>
+
+<h4 id="_9">隔离级别的形式化定义</h4>
+<p>使用Adya的广义隔离级别定义：</p>
+<div class="codehilite"><pre><span></span><code>隔离级别与禁止的异常：
+┌──────────────────┬────┬────┬────┬────┬────┬──────────┐
+│ Isolation Level  │ P0 │ P1 │ P2 │ P3 │ P4 │ 其他异常 │
+├──────────────────┼────┼────┼────┼────┼────┼──────────┤
+│ Read Uncommitted │ ✗  │ ✓  │ ✓  │ ✓  │ ✓  │ ✓        │
+│ Read Committed   │ ✗  │ ✗  │ ✓  │ ✓  │ ✓  │ ✓        │
+│ Repeatable Read  │ ✗  │ ✗  │ ✗  │ ?  │ ✓  │ ✓        │
+│ Snapshot Isolation│ ✗  │ ✗  │ ✗  │ ✗  │ ✓  │ ✓        │
+│ Serializable     │ ✗  │ ✗  │ ✗  │ ✗  │ ✗  │ ✗        │
+└──────────────────┴────┴────┴────┴────┴────┴──────────┘
+✗ = 禁止, ✓ = 允许, ? = 实现相关
+</code></pre></div>
+
+<h4 id="_10">隔离性的实现技术</h4>
+<div class="codehilite"><pre><span></span><code>主要实现技术对比：
+
+1. 悲观并发控制（PCC）
+   ├── 两阶段锁（2PL）
+   │   ├── 基本2PL
+   │   ├── 严格2PL（S2PL）
+   │   └── 强严格2PL（SS2PL）
+   └── 时间戳排序（TO）
+       ├── 基本TO
+       └── 多版本TO（MVTO）
+
+2. 乐观并发控制（OCC）
+   ├── 验证阶段协议
+   ├── 基于时间戳的OCC
+   └── 分区OCC
+
+3. 多版本并发控制（MVCC）
+   ├── Snapshot Isolation（SI）
+   ├── Serializable SI（SSI）
+   └── Write Snapshot Isolation（WSI）
+
+性能特征：
+
+- 读密集型：MVCC &gt; OCC &gt; 2PL
+- 写密集型：2PL &gt; OCC &gt; MVCC
+- 长事务：MVCC &gt; 2PL &gt; OCC
+- 短事务：OCC &gt; 2PL &gt; MVCC
+</code></pre></div>
+
+<h3 id="durability">持久性（Durability）</h3>
+<p>持久性保证已提交的事务修改永久保存，即使系统崩溃也不会丢失。现代系统的持久性设计需要在性能和可靠性之间权衡。</p>
+<h4 id="_11">持久化层次</h4>
+<div class="codehilite"><pre><span></span><code>持久化保证强度金字塔：
+
+         ┌─────────────┐
+         │ 异地备份    │ ← 数据中心故障安全
+        ┌┴─────────────┴┐
+        │  同步复制      │ ← 节点故障安全
+       ┌┴───────────────┴┐
+       │  磁盘持久化      │ ← 单机故障安全
+      ┌┴─────────────────┴┐
+      │  磁盘缓存         │ ← 掉电不安全
+     ┌┴───────────────────┴┐
+     │  操作系统缓存       │ ← 进程崩溃安全
+    ┌┴─────────────────────┴┐
+    │  内存缓冲区           │ ← 无持久性
+    └───────────────────────┘
+
+每层的延迟特征：
+
+- 内存缓冲区: ~100ns
+- OS缓存: ~1μs
+- SSD缓存: ~100μs
+- SSD持久化: ~1ms
+- HDD持久化: ~10ms
+- 网络复制: ~1-10ms（局域网）
+- 异地复制: ~10-100ms（广域网）
+</code></pre></div>
+
+<h4 id="_12">持久化技术实现</h4>
+<div class="codehilite"><pre><span></span><code>Write-Through vs Write-Back：
+
+Write-Through（写穿）：
+Transaction → Buffer → Disk → Commit
+优点：简单、可靠
+缺点：延迟高
+
+Write-Back（写回）：
+Transaction → Buffer → Commit
+            ↓（异步）
+           Disk
+优点：低延迟
+缺点：需要额外的恢复机制
+
+混合策略：
+
+- 日志：Write-Through（保证持久性）
+- 数据页：Write-Back（优化性能）
+</code></pre></div>
+
+<h4 id="_13">复制与持久性</h4>
+<div class="codehilite"><pre><span></span><code>复制协议对持久性的影响：
+
+同步复制（所有副本）：
+Primary → Replica1 → ACK
+       → Replica2 → ACK
+       → Replica3 → ACK
+       → 等待所有ACK → Commit
+持久性：最强，延迟：最高
+
+半同步复制（至少一个副本）：
+Primary → Replica1 → ACK → Commit
+       → Replica2（异步）
+       → Replica3（异步）
+持久性：强，延迟：中等
+
+异步复制：
+Primary → Commit
+       → Replica1（异步）
+       → Replica2（异步）
+持久性：弱，延迟：最低
+
+Quorum复制（W+R&gt;N）：
+写入W个副本才算成功
+读取R个副本取最新值
+N=3, W=2, R=2：平衡持久性和性能
+</code></pre></div>
+
+<p><strong>Rule of Thumb</strong>：</p>
+<ul>
+<li>OLTP系统：同步刷盘 + 同步复制到至少一个副本</li>
+<li>OLAP系统：异步刷盘 + 定期检查点</li>
+<li>关键系统：三副本 + 跨数据中心部署</li>
+<li>云环境：利用云存储的内置持久性保证</li>
+<li>性能优化：组提交 + 批量刷盘</li>
+</ul>
+<h2 id="_14">隔离级别实现细节</h2>
+<h3 id="read-uncommitted">Read Uncommitted实现</h3>
+<p>最弱的隔离级别，只防止脏写，允许脏读。</p>
+<div class="codehilite"><pre><span></span><code>实现方式：
+
+- 写锁（排他锁）：写操作持有到事务结束
+- 无读锁：读操作不加锁，可能读到未提交数据
+</code></pre></div>
+
+<p><strong>使用场景</strong>：</p>
+<ul>
+<li>近似统计查询</li>
+<li>监控系统的实时指标</li>
+<li>对一致性要求不高的缓存预热</li>
+</ul>
+<h3 id="read-committed">Read Committed实现</h3>
+<p>防止脏读，但允许不可重复读。</p>
+<h4 id="2pl">基于锁的实现（2PL变体）</h4>
+<div class="codehilite"><pre><span></span><code>锁协议：
+
+- 写锁：持有到事务结束
+- 读锁：读取后立即释放（短读锁）
+
+时序示例：
+T1: R(X) → 释放S锁(X) → ... → W(X) → 持有X锁(X)
+T2: 等待X锁 → R(X) → 看到T1的修改（不可重复读）
+</code></pre></div>
+
+<h4 id="mvcc">基于MVCC的实现</h4>
+<div class="codehilite"><pre><span></span><code>版本可见性规则：
+
+- 读取时获取当前已提交的最新版本
+- 每次读取可能看到不同版本（快照不固定）
+
+版本链示例：
+X: v1(T1,committed) → v2(T2,active) → v3(T3,committed)
+读取规则：忽略active版本，选择最新committed版本v3
+</code></pre></div>
+
+<h3 id="repeatable-read">Repeatable Read实现</h3>
+<p>防止不可重复读，但标准SQL允许幻读（实际实现各异）。</p>
+<h4 id="snapshot-isolationsi">Snapshot Isolation（SI）</h4>
+<p>多数现代数据库的"Repeatable Read"实际实现SI：</p>
+<div class="codehilite"><pre><span></span><code>快照获取时机：
+
+<span class="k">-</span> 事务开始时获取一致性快照
+<span class="k">-</span> 整个事务期间看到相同的数据版本
+
+版本可见性判断：
+visible(version) = 
+    version.xid &lt; snapshot.xmin OR
+    (version.xid ∈ snapshot.active_xids AND version.xid = my_xid)
+
+写-写冲突检测：
+
+<span class="k">-</span> First-committer-wins规则
+<span class="k">-</span> 后提交者若修改了先提交者的数据则回滚
+</code></pre></div>
+
+<p><strong>MySQL InnoDB的Gap Lock</strong>：</p>
+<div class="codehilite"><pre><span></span><code>间隙锁机制：
+
+<span class="k">-</span> Next-Key Lock = Record Lock + Gap Lock
+<span class="k">-</span> 锁定索引记录及其前面的间隙
+<span class="k">-</span> 防止幻读的保守方案
+
+示例：
+索引值: 1, 5, 10, 20
+SELECT * FROM t WHERE id &gt; 5 AND id &lt; 15 FOR UPDATE
+锁定: (5,10] 和 (10,20) 的间隙
+</code></pre></div>
+
+<h4 id="postgresqlssiserializable-snapshot-isolation">PostgreSQL的SSI（Serializable Snapshot Isolation）</h4>
+<div class="codehilite"><pre><span></span><code><span class="err">依赖关系追踪：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="n">rw</span><span class="o">-</span><span class="n">dependency</span><span class="o">:</span><span class="w"> </span><span class="n">T1读取的数据被T2修改</span>
+<span class="o">-</span><span class="w"> </span><span class="n">ww</span><span class="o">-</span><span class="n">dependency</span><span class="o">:</span><span class="w"> </span><span class="n">T1和T2修改相同数据</span>
+<span class="o">-</span><span class="w"> </span><span class="n">wr</span><span class="o">-</span><span class="n">dependency</span><span class="o">:</span><span class="w"> </span><span class="n">T1修改的数据被T2读取</span>
+
+<span class="err">危险结构检测：</span>
+<span class="n">T1</span><span class="w"> </span><span class="o">--</span><span class="n">rw</span><span class="o">--&gt;</span><span class="w"> </span><span class="n">T2</span><span class="w"> </span><span class="o">--</span><span class="n">rw</span><span class="o">--&gt;</span><span class="w"> </span><span class="n">T3</span><span class="w"> </span><span class="o">--</span><span class="n">rw</span><span class="o">--&gt;</span><span class="w"> </span><span class="n">T1</span><span class="err">（形成环）</span>
+<span class="err">检测到危险结构时回滚其中一个事务</span>
+</code></pre></div>
+
+<h3 id="serializable">Serializable实现</h3>
+<p>最强的隔离级别，保证事务的串行等价性。</p>
+<h4 id="s2pl">严格两阶段锁（S2PL）</h4>
+<div class="codehilite"><pre><span></span><code>锁协议：
+
+1. 扩展阶段：只能获取锁，不能释放
+2. 收缩阶段：事务结束时释放所有锁
+
+谓词锁优化：
+
+- 索引范围锁：锁定索引范围而非所有记录
+- 锁升级：细粒度锁过多时升级为粗粒度锁
+</code></pre></div>
+
+<h4 id="_15">串行执行</h4>
+<div class="codehilite"><pre><span></span><code>单线程执行模型（如VoltDB）：
+
+- 所有事务串行执行，无并发
+- 吞吐量依赖于单核性能
+- 适合内存数据库和短事务
+
+分区串行执行：
+
+- 数据分区，每个分区单线程
+- 跨分区事务需要协调
+- 热点分区成为瓶颈
+</code></pre></div>
+
+<p><strong>Rule of Thumb</strong>：</p>
+<ul>
+<li>OLTP短事务：Snapshot Isolation通常足够</li>
+<li>金融核心系统：Serializable或显式锁定</li>
+<li>分析查询：Read Committed减少锁竞争</li>
+<li>批处理：Read Uncommitted提高并发</li>
+</ul>
+<h2 id="mvcc-vs-2pl">MVCC vs 2PL</h2>
+<h3 id="mvcc_1">MVCC（多版本并发控制）</h3>
+<h4 id="_16">核心机制</h4>
+<div class="codehilite"><pre><span></span><code>版本管理：
+┌─────────┬──────────┬─────────┬─────────┐
+│ Record  │ Version  │  XID    │ Status  │
+├─────────┼──────────┼─────────┼─────────┤
+│ Row-1   │ v1       │ 100     │ commit  │
+│ Row-1   │ v2       │ 102     │ active  │
+│ Row-2   │ v1       │ 101     │ commit  │
+└─────────┴──────────┴─────────┴─────────┘
+
+垃圾回收策略：
+
+1. Reference Counting: 每个版本记录引用计数
+2. Epoch-based: 定期扫描清理过期版本
+3. Hybrid: 结合引用计数和定期清理
+</code></pre></div>
+
+<h4 id="_17">优势与劣势</h4>
+<p><strong>优势</strong>：</p>
+<ul>
+<li>读写不阻塞：读操作不需要锁</li>
+<li>时间旅行查询：可以查询历史版本</li>
+<li>更好的并发性：减少锁竞争</li>
+</ul>
+<p><strong>劣势</strong>：</p>
+<ul>
+<li>空间开销：多版本占用额外存储</li>
+<li>垃圾回收开销：需要清理过期版本</li>
+<li>长事务问题：阻止垃圾回收</li>
+</ul>
+<h3 id="2pl_1">2PL（两阶段锁）</h3>
+<h4 id="_18">锁兼容性矩阵</h4>
+<div class="codehilite"><pre><span></span><code>        │   S   │   X   │  IS   │  IX   │  SIX  │
+────────┼───────┼───────┼───────┼───────┼───────┤
+   S    │   ✓   │   ✗   │   ✓   │   ✗   │   ✗   │
+   X    │   ✗   │   ✗   │   ✗   │   ✗   │   ✗   │
+   IS   │   ✓   │   ✗   │   ✓   │   ✓   │   ✓   │
+   IX   │   ✗   │   ✗   │   ✓   │   ✓   │   ✗   │
+   SIX  │   ✗   │   ✗   │   ✓   │   ✗   │   ✗   │
+
+S: 共享锁  X: 排他锁  IS: 意向共享锁  IX: 意向排他锁  SIX: 共享意向排他锁
+</code></pre></div>
+
+<h4 id="_19">死锁处理</h4>
+<div class="codehilite"><pre><span></span><code>等待图（<span class="k">Wait</span><span class="o">-</span><span class="k">for</span><span class="w"> </span><span class="nv">Graph</span>）：
+<span class="nv">T1</span><span class="w"> </span>──等待──<span class="o">&gt;</span><span class="w"> </span><span class="nv">T2</span><span class="w"> </span>──等待──<span class="o">&gt;</span><span class="w"> </span><span class="nv">T3</span><span class="w"> </span>──等待──<span class="o">&gt;</span><span class="w"> </span><span class="nv">T1</span>
+<span class="w">         </span>检测到环<span class="w"> </span>→<span class="w"> </span>选择受害者回滚
+
+受害者选择策略：
+
+<span class="mi">1</span>.<span class="w"> </span>最年轻事务（开始时间最晚）
+<span class="mi">2</span>.<span class="w"> </span>最少工作量（修改最少）
+<span class="mi">3</span>.<span class="w"> </span>最低优先级
+<span class="mi">4</span>.<span class="w"> </span>非交互式事务优先
+</code></pre></div>
+
+<h3 id="_20">混合方案</h3>
+<p>现代数据库often结合MVCC和2PL：</p>
+<div class="codehilite"><pre><span></span><code>MySQL InnoDB:
+
+- MVCC用于读操作（非锁定读）
+- 2PL用于写操作和锁定读
+- Gap Lock防止幻读
+
+PostgreSQL:
+
+- MVCC为主要机制
+- 轻量级锁用于写冲突检测
+- SSI用于可串行化隔离
+
+Oracle:
+
+- MVCC（称为多版本读一致性）
+- 行级锁用于写操作
+- 无读锁（通过MVCC实现）
+</code></pre></div>
+
+<p><strong>选择建议</strong>：</p>
+<ul>
+<li>读多写少：MVCC更优</li>
+<li>写密集型：2PL可能更简单高效</li>
+<li>混合负载：混合方案平衡两者优势</li>
+</ul>
+<h2 id="_21">死锁检测与预防</h2>
+<h3 id="_22">死锁的四个必要条件</h3>
+<p>死锁发生需要同时满足以下四个条件（Coffman条件）：</p>
+<ol>
+<li><strong>互斥条件</strong>：资源不能被共享，只能被一个事务占用</li>
+<li><strong>持有并等待</strong>：事务持有至少一个资源，并等待其他资源</li>
+<li><strong>不可剥夺</strong>：资源只能由持有者主动释放</li>
+<li><strong>循环等待</strong>：存在事务的循环等待链</li>
+</ol>
+<h3 id="_23">死锁预防策略</h3>
+<h4 id="wait-die-wound-wait">Wait-Die / Wound-Wait协议</h4>
+<p>基于时间戳的死锁预防，每个事务分配唯一时间戳：</p>
+<div class="codehilite"><pre><span></span><code>Wait-Die（非抢占）：
+if (T_requesting.timestamp &lt; T_holding.timestamp)
+    T_requesting等待
+else
+    T_requesting终止（Die）并稍后重试
+
+Wound-Wait（抢占）：
+if (T_requesting.timestamp &lt; T_holding.timestamp)
+    T_holding被终止（Wounded）
+else
+    T_requesting等待
+</code></pre></div>
+
+<p><strong>特性比较</strong>：</p>
+<ul>
+<li>Wait-Die：老事务等待，新事务回滚</li>
+<li>Wound-Wait：老事务抢占，新事务等待</li>
+<li>两者都防止循环等待，保证无死锁</li>
+</ul>
+<h4 id="_24">有序资源分配</h4>
+<div class="codehilite"><pre><span></span><code>资源编号方案：
+
+1. 表级别：按表名字典序
+2. 页级别：按页ID大小
+3. 记录级别：按主键顺序
+
+锁获取规则：
+
+- 总是按照资源编号递增顺序获取锁
+- 违反顺序时立即回滚
+
+示例：
+T1: Lock(A) → Lock(B) → Lock(C)  ✓
+T2: Lock(B) → Lock(A) → 违反顺序，回滚
+</code></pre></div>
+
+<h3 id="_25">死锁检测算法</h3>
+<h4 id="_26">等待图检测</h4>
+<div class="codehilite"><pre><span></span><code><span class="n">数据结构</span><span class="err">：</span>
+<span class="n">struct</span><span class="w"> </span><span class="n">WaitForGraph</span><span class="w"> </span><span class="err">{</span>
+<span class="w">    </span><span class="nl">nodes</span><span class="p">:</span><span class="w"> </span><span class="k">Set</span><span class="o">&lt;</span><span class="n">TransactionID</span><span class="o">&gt;</span>
+<span class="w">    </span><span class="nl">edges</span><span class="p">:</span><span class="w"> </span><span class="k">Map</span><span class="o">&lt;</span><span class="n">TransactionID</span><span class="p">,</span><span class="w"> </span><span class="k">Set</span><span class="o">&lt;</span><span class="n">TransactionID</span><span class="o">&gt;&gt;</span>
+
+<span class="w">    </span><span class="n">addEdge</span><span class="p">(</span><span class="k">from</span><span class="err">:</span><span class="w"> </span><span class="n">TID</span><span class="p">,</span><span class="w"> </span><span class="k">to</span><span class="err">:</span><span class="w"> </span><span class="n">TID</span><span class="p">)</span><span class="w"> </span><span class="err">{</span>
+<span class="w">        </span><span class="n">edges</span><span class="o">[</span><span class="n">from</span><span class="o">]</span><span class="p">.</span><span class="k">add</span><span class="p">(</span><span class="k">to</span><span class="p">)</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">hasCycle</span><span class="p">())</span><span class="w"> </span><span class="err">{</span>
+<span class="w">            </span><span class="n">selectVictim</span><span class="p">()</span>
+<span class="w">        </span><span class="err">}</span>
+<span class="w">    </span><span class="err">}</span>
+<span class="err">}</span>
+
+<span class="n">环检测算法</span><span class="err">（</span><span class="n">DFS</span><span class="err">）：</span>
+<span class="k">function</span><span class="w"> </span><span class="n">hasCycle</span><span class="p">(</span><span class="n">graph</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="n">visited</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">{}</span>
+<span class="w">    </span><span class="n">recStack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">{}</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">graph</span><span class="p">.</span><span class="nl">nodes</span><span class="p">:</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">detectCycleDFS</span><span class="p">(</span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">visited</span><span class="p">,</span><span class="w"> </span><span class="n">recStack</span><span class="p">)</span><span class="err">:</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="k">true</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">false</span>
+
+<span class="n">时间复杂度</span><span class="err">：</span><span class="n">O</span><span class="p">(</span><span class="n">V</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">E</span><span class="p">)</span>
+<span class="n">空间复杂度</span><span class="err">：</span><span class="n">O</span><span class="p">(</span><span class="n">V</span><span class="p">)</span>
+</code></pre></div>
+
+<h4 id="_27">超时检测</h4>
+<div class="codehilite"><pre><span></span><code>简单超时策略：
+
+<span class="k">-</span> 设置锁等待超时时间（如30秒）
+<span class="k">-</span> 超时后回滚事务
+<span class="k">-</span> 优点：实现简单，无需全局协调
+<span class="k">-</span> 缺点：可能误判，非真正死锁也会超时
+
+自适应超时：
+timeout = base_timeout × (1 + conflict_rate)
+
+<span class="k">-</span> conflict_rate根据历史统计动态调整
+<span class="k">-</span> 高冲突时增加超时时间，减少误判
+</code></pre></div>
+
+<h3 id="_28">死锁处理</h3>
+<h4 id="_29">受害者选择</h4>
+<div class="codehilite"><pre><span></span><code>优先级计算：
+priority = α × age + β × work_done + γ × locks_held + δ × user_priority
+
+参数说明：
+
+<span class="k">-</span> age: 事务运行时间（倾向保留老事务）
+<span class="k">-</span> work_done: 已完成的操作数（减少回滚代价）
+<span class="k">-</span> locks_held: 持有锁数量（释放更多资源）
+<span class="k">-</span> user_priority: 用户定义优先级
+
+典型权重：α=0.3, β=0.4, γ=0.2, δ=0.1
+</code></pre></div>
+
+<h4 id="_30">回滚策略</h4>
+<div class="codehilite"><pre><span></span><code>完全回滚 vs 部分回滚：
+
+完全回滚：
+
+- 回滚整个事务到开始状态
+- 实现简单，恢复彻底
+- 代价可能很大
+
+部分回滚（到安全点）：
+
+- 设置保存点（Savepoint）
+- 回滚到最近的无冲突保存点
+- 减少重做工作量
+
+保存点管理：
+SAVEPOINT sp1
+... operations ...
+SAVEPOINT sp2
+... operations ...
+检测到死锁 → ROLLBACK TO sp1
+</code></pre></div>
+
+<p><strong>Rule of Thumb</strong>：</p>
+<ul>
+<li>OLTP系统：超时检测（简单高效）</li>
+<li>分布式系统：Wait-Die/Wound-Wait（避免全局协调）</li>
+<li>高竞争环境：主动等待图检测</li>
+<li>检测频率：每100ms或每1000个锁请求</li>
+</ul>
+<h2 id="_31">长事务优化</h2>
+<h3 id="_32">长事务的影响</h3>
+<div class="codehilite"><pre><span></span><code>系统影响分析：
+
+1. 锁持有时间 ∝ 事务长度 → 并发度下降
+2. Undo log大小 ∝ 事务长度 × 修改量
+3. 垃圾回收延迟 = min(活跃事务开始时间)
+4. 内存占用 = 活跃版本数 × 版本大小
+</code></pre></div>
+
+<h3 id="_33">优化策略</h3>
+<h4 id="_34">事务拆分</h4>
+<div class="codehilite"><pre><span></span><code><span class="err">拆分原则：</span>
+
+<span class="mi">1</span><span class="p">.</span> <span class="err">业务边界拆分</span>
+   <span class="err">原始：</span><span class="kr">BEGIN</span> <span class="err">→</span> <span class="err">订单</span> <span class="err">→</span> <span class="err">库存</span> <span class="err">→</span> <span class="err">支付</span> <span class="err">→</span> <span class="err">通知</span> <span class="err">→</span> <span class="n">COMMIT</span>
+   <span class="err">优化：订单事务</span> <span class="err">→</span> <span class="err">库存事务</span> <span class="err">→</span> <span class="err">支付事务（补偿机制）</span>
+
+<span class="mi">2</span><span class="p">.</span> <span class="err">批量操作拆分</span>
+   <span class="err">原始：</span><span class="n">UPDATE</span> <span class="n">million_rows</span> <span class="kt">SET</span> <span class="n">status</span> <span class="o">=</span> <span class="s">&#39;processed&#39;</span>
+   <span class="err">优化：</span>
+   <span class="n">for</span> <span class="n">batch</span> <span class="n">in</span> <span class="n">chunks</span><span class="p">(</span><span class="mi">1000</span><span class="p">):</span>
+       <span class="kr">BEGIN</span>
+       <span class="n">UPDATE</span> <span class="p">...</span> <span class="n">WHERE</span> <span class="n">id</span> <span class="n">BETWEEN</span> <span class="n">batch</span><span class="p">.</span><span class="n">start</span> <span class="n">AND</span> <span class="n">batch</span><span class="p">.</span><span class="n">end</span>
+       <span class="n">COMMIT</span>
+
+<span class="mi">3</span><span class="p">.</span> <span class="err">读写分离</span>
+   <span class="err">原始：长时间分析</span> <span class="o">+</span> <span class="err">最后更新统计表</span>
+   <span class="err">优化：只读事务分析</span> <span class="err">→</span> <span class="err">独立写事务更新</span>
+</code></pre></div>
+
+<h4 id="_35">乐观锁替代</h4>
+<div class="codehilite"><pre><span></span><code>悲观锁（传统）：
+BEGIN
+SELECT * FROM account WHERE id = 1 FOR UPDATE  -- 锁定
+<span class="k">...</span> 长时间处理 ...
+UPDATE account SET balance = new_balance
+COMMIT
+
+乐观锁（优化）：
+SELECT version, balance FROM account WHERE id = 1  -- 不锁定
+<span class="k">...</span> 长时间处理 ...
+BEGIN
+UPDATE account SET balance = new_balance, version = version + 1
+WHERE id = 1 AND version = old_version
+IF (affected_rows == 0) RETRY
+COMMIT
+</code></pre></div>
+
+<h4 id="_36">快照读取</h4>
+<div class="codehilite"><pre><span></span><code><span class="n">MVCC快照优化</span><span class="err">：</span>
+<span class="o">--</span> <span class="err">长时间只读分析</span>
+<span class="kt">SET</span> <span class="n">TRANSACTION</span> <span class="n">ISOLATION</span> <span class="n">LEVEL</span> <span class="n">REPEATABLE</span> <span class="n">READ</span> <span class="n">READ</span> <span class="n">ONLY</span>
+<span class="kr">BEGIN</span>
+<span class="p">...</span> <span class="err">复杂分析查询</span> <span class="p">...</span>
+<span class="n">COMMIT</span>
+
+<span class="err">优势：</span>
+
+<span class="o">-</span> <span class="err">不阻塞写事务</span>
+<span class="o">-</span> <span class="err">不持有锁</span>
+<span class="o">-</span> <span class="err">一致性视图</span>
+</code></pre></div>
+
+<h3 id="_37">监控与诊断</h3>
+<div class="codehilite"><pre><span></span><code>长事务监控指标：
+
+1. 事务持续时间分布（P50, P95, P99）
+2. 锁等待队列长度
+3. 活跃事务数量趋势
+4. Undo log增长速率
+5. 版本链长度分布
+
+诊断查询示例（MySQL）：
+SELECT 
+    trx_id,
+    trx_started,
+    TIMESTAMPDIFF(SECOND, trx_started, NOW()) as duration,
+    trx_rows_locked,
+    trx_rows_modified
+FROM information_schema.innodb_trx
+WHERE TIMESTAMPDIFF(SECOND, trx_started, NOW()) &gt; 60
+ORDER BY duration DESC;
+</code></pre></div>
+
+<h3 id="_38">长事务恢复</h3>
+<div class="codehilite"><pre><span></span><code>崩溃恢复优化：
+
+1. 增量检查点
+   <span class="k">-</span> 定期刷新脏页，减少恢复时的redo
+   <span class="k">-</span> 检查点间隔 = f(脏页比例, IO负载)
+
+2. 并行恢复
+   <span class="k">-</span> Redo日志按页ID分片
+   <span class="k">-</span> 多线程并行应用不冲突的日志
+
+3. 快速回滚
+   <span class="k">-</span> 延迟undo（只标记，后台清理）
+   <span class="k">-</span> 优先恢复热点数据
+
+恢复时间估算：
+recovery_time = redo_size / redo_apply_rate + undo_size / undo_apply_rate
+典型值：100MB/s redo应用速率，50MB/s undo应用速率
+</code></pre></div>
+
+<p><strong>Rule of Thumb</strong>：</p>
+<ul>
+<li>事务时长上限：OLTP &lt; 100ms，OLAP &lt; 10s</li>
+<li>批量操作：每批1000-10000条记录</li>
+<li>监控告警：事务超过1分钟触发告警</li>
+<li>定期检查：每小时检查长事务并记录</li>
+</ul>
+<h2 id="_39">本章小结</h2>
+<h3 id="_40">核心概念回顾</h3>
+<ol>
+<li>
+<p><strong>ACID属性</strong>：
+   - 原子性通过undo/redo日志实现
+   - 一致性依赖约束检查和触发器
+   - 隔离性通过并发控制（MVCC/2PL）保证
+   - 持久性需要WAL和复制机制</p>
+</li>
+<li>
+<p><strong>隔离级别谱系</strong>：
+   - Read Uncommitted → Read Committed → Repeatable Read → Serializable
+   - 隔离级别越高，异常越少，但并发性能越低
+   - 实际实现often偏离SQL标准（如SI代替RR）</p>
+</li>
+<li>
+<p><strong>并发控制对比</strong>：
+   - MVCC：读写不冲突，空间换时间
+   - 2PL：简单直接，但锁竞争严重
+   - 混合方案：结合两者优势</p>
+</li>
+<li>
+<p><strong>死锁处理</strong>：
+   - 预防：有序加锁、Wait-Die/Wound-Wait
+   - 检测：等待图、超时机制
+   - 恢复：选择受害者、部分回滚</p>
+</li>
+<li>
+<p><strong>长事务优化</strong>：
+   - 拆分策略：业务边界、批量处理
+   - 乐观控制：减少锁持有时间
+   - 监控诊断：及时发现和处理</p>
+</li>
+</ol>
+<h3 id="_41">关键公式</h3>
+<ol>
+<li>
+<p><strong>事务吞吐量</strong>：
+   $$TPS = \frac{N_{concurrent}}{T_{transaction}} \times (1 - P_{conflict})$$</p>
+</li>
+<li>
+<p><strong>死锁概率</strong>（简化模型）：
+$$P_{deadlock} \approx \frac{n^2 \times p^2}{2}$$
+其中n为并发事务数，p为资源冲突概率</p>
+</li>
+<li>
+<p><strong>MVCC空间开销</strong>：
+$$Space_{overhead} = N_{versions} \times Size_{version} \times T_{retention}$$</p>
+</li>
+<li>
+<p><strong>恢复时间估算</strong>：
+$$T_{recovery} = \frac{Size_{redo}}{Rate_{redo}} + \frac{Size_{undo}}{Rate_{undo}}$$</p>
+</li>
+</ol>
+<h2 id="_42">练习题</h2>
+<h3 id="_43">基础题</h3>
+<p><strong>习题4.1</strong>：解释为什么在MVCC系统中，长事务会影响垃圾回收？</p>
+<details>
+<summary>提示</summary>
+<p>考虑版本可见性规则和快照的概念。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p>在MVCC系统中，每个事务开始时获取一个快照，该快照决定了事务能看到哪些数据版本。长事务持有的快照可能很旧，这意味着：</p>
+<ol>
+<li>系统必须保留该快照时刻之后的所有版本，即使这些版本对其他事务已经不可见</li>
+<li>垃圾回收器不能清理任何在最老活跃事务快照之后创建的版本</li>
+<li>版本链会不断增长，导致：
+   - 存储空间浪费
+   - 查询性能下降（需要遍历更长的版本链）
+   - 内存压力增加</li>
+</ol>
+<p>解决方案包括：设置事务超时、使用只读事务、定期重启长事务等。</p>
+</details>
+<p><strong>习题4.2</strong>：比较Wound-Wait和Wait-Die协议，哪种情况下各自更优？</p>
+<details>
+<summary>提示</summary>
+<p>考虑事务的重启代价和等待时间。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p><strong>Wait-Die更优的场景</strong>：</p>
+<ul>
+<li>事务重启代价低（短事务、只读操作多）</li>
+<li>系统倾向于保护老事务的投资</li>
+<li>新事务到达率高但生命周期短</li>
+</ul>
+<p><strong>Wound-Wait更优的场景</strong>：</p>
+<ul>
+<li>事务重启代价高（长事务、大量写操作）</li>
+<li>需要减少事务等待时间</li>
+<li>老事务优先级确实更高（如付费用户）</li>
+</ul>
+<p>关键区别：</p>
+<ul>
+<li>Wait-Die中被终止的是请求者（年轻事务），可能会反复重启</li>
+<li>Wound-Wait中被终止的是持有者，但只会被终止一次</li>
+<li>Wound-Wait通常导致更少的重启次数，但可能浪费更多已完成的工作</li>
+</ul>
+</details>
+<p><strong>习题4.3</strong>：在2PL协议下，为什么需要意向锁（Intention Lock）？</p>
+<details>
+<summary>提示</summary>
+<p>考虑多粒度锁和锁兼容性检查的效率。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p>意向锁解决多粒度锁系统中的效率问题：</p>
+<ol>
+<li>
+<p><strong>问题场景</strong>：
+   - T1要锁定整个表（表级X锁）
+   - T2已经锁定了表中某一行（行级X锁）
+   - 如何快速检测冲突？</p>
+</li>
+<li>
+<p><strong>无意向锁的问题</strong>：
+   - 需要遍历检查表中所有行的锁状态
+   - O(n)的时间复杂度，n为表中行数</p>
+</li>
+<li>
+<p><strong>意向锁的解决</strong>：
+   - T2在获取行级X锁前，先在表级获取IX锁
+   - T1检查表级锁时，立即发现IX锁冲突
+   - O(1)的冲突检测</p>
+</li>
+<li>
+<p><strong>层次规则</strong>：
+   - 获取S锁：IS锁自顶向下，最后获取S锁
+   - 获取X锁：IX锁自顶向下，最后获取X锁
+   - 释放：自底向上释放所有锁</p>
+</li>
+</ol>
+</details>
+<h3 id="_44">挑战题</h3>
+<p><strong>习题4.4</strong>：设计一个乐观并发控制（OCC）协议，要求支持只读事务的快速路径。描述验证阶段的算法。</p>
+<details>
+<summary>提示</summary>
+<p>考虑如何区分只读和读写事务，以及如何减少验证开销。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p><strong>OCC协议设计</strong>：</p>
+<ol>
+<li><strong>事务阶段</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>Read Phase: 读取数据到私有空间，记录读集合
+Validation Phase: 检查冲突
+Write Phase: 如果验证通过，写入数据
+</code></pre></div>
+
+<ol start="2">
+<li>
+<p><strong>时间戳分配</strong>：
+   - 只读事务：开始时分配时间戳
+   - 读写事务：验证开始时分配时间戳</p>
+</li>
+<li>
+<p><strong>验证算法</strong>：</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">validate</span><span class="p">(</span><span class="n">T_new</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">T_new</span><span class="o">.</span><span class="n">is_readonly</span><span class="p">():</span>
+        <span class="c1"># 快速路径：只读事务总是成功</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="n">T_new</span><span class="o">.</span><span class="n">timestamp</span> <span class="o">=</span> <span class="n">get_next_timestamp</span><span class="p">()</span>
+
+    <span class="k">for</span> <span class="n">T_old</span> <span class="ow">in</span> <span class="n">committed_transactions</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">T_old</span><span class="o">.</span><span class="n">timestamp</span> <span class="o">&lt;</span> <span class="n">T_new</span><span class="o">.</span><span class="n">start_time</span><span class="p">:</span>
+            <span class="k">continue</span>  <span class="c1"># T_old在T_new开始前提交，无冲突</span>
+
+        <span class="k">if</span> <span class="n">T_old</span><span class="o">.</span><span class="n">timestamp</span> <span class="o">&lt;</span> <span class="n">T_new</span><span class="o">.</span><span class="n">timestamp</span><span class="p">:</span>
+            <span class="c1"># 检查写-读冲突</span>
+            <span class="k">if</span> <span class="n">T_old</span><span class="o">.</span><span class="n">write_set</span> <span class="err">∩</span> <span class="n">T_new</span><span class="o">.</span><span class="n">read_set</span> <span class="err">≠</span> <span class="err">∅</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># 冲突，验证失败</span>
+
+            <span class="c1"># 检查写-写冲突</span>
+            <span class="k">if</span> <span class="n">T_old</span><span class="o">.</span><span class="n">write_set</span> <span class="err">∩</span> <span class="n">T_new</span><span class="o">.</span><span class="n">write_set</span> <span class="err">≠</span> <span class="err">∅</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># 冲突，验证失败</span>
+
+    <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># 验证成功</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>优化</strong>：
+   - 只读事务无需验证，直接提交
+   - 使用Bloom Filter加速集合交集检查
+   - 分区验证减少全局协调</li>
+</ol>
+</details>
+<p><strong>习题4.5</strong>：在分布式数据库中，如何实现全局的Snapshot Isolation？考虑时钟偏差问题。</p>
+<details>
+<summary>提示</summary>
+<p>参考Google Spanner的TrueTime或HLC（Hybrid Logical Clock）。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p><strong>分布式Snapshot Isolation实现</strong>：</p>
+<ol>
+<li><strong>全局时间戳方案</strong>：</li>
+</ol>
+<p>a) <strong>中心化时间戳服务器</strong>：</p>
+<div class="codehilite"><pre><span></span><code>- 单点分配全局唯一时间戳
+- 优点：简单、一致
+- 缺点：单点故障、性能瓶颈
+</code></pre></div>
+
+<p>b) <strong>TrueTime方案（Spanner）</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">-</span> GPS + 原子钟提供有界误差的时间
+<span class="k">-</span> 等待不确定性窗口确保因果一致性
+<span class="k">-</span> commit_timestamp = TT.now().latest
+<span class="k">-</span> 等待直到 TT.now().earliest &gt; commit_timestamp
+</code></pre></div>
+
+<p>c) <strong>HLC（Hybrid Logical Clock）</strong>：</p>
+<div class="codehilite"><pre><span></span><code>HLC = (physical_time, logical_counter, node_id)
+
+更新规则：
+
+<span class="k">-</span> 本地事件：hlc.physical = max(hlc.physical, wall_clock)
+<span class="k">-</span> 接收消息：hlc.physical = max(hlc.physical, msg.hlc.physical, wall_clock)
+<span class="k">-</span> 如果physical相同，递增logical_counter
+</code></pre></div>
+
+<ol start="2">
+<li><strong>快照获取协议</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">DistributedSnapshot</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">begin_transaction</span><span class="p">():</span>
+        <span class="n">snapshot_ts</span> <span class="o">=</span> <span class="n">get_global_timestamp</span><span class="p">()</span>
+
+        <span class="c1"># 广播给所有节点</span>
+        <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">all_nodes</span><span class="p">:</span>
+            <span class="n">node</span><span class="o">.</span><span class="n">register_snapshot</span><span class="p">(</span><span class="n">snapshot_ts</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">snapshot_ts</span>
+
+    <span class="k">def</span> <span class="nf">read</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">snapshot_ts</span><span class="p">):</span>
+        <span class="n">versions</span> <span class="o">=</span> <span class="n">get_versions</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+
+        <span class="c1"># 找到快照可见的最新版本</span>
+        <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">versions</span><span class="o">.</span><span class="n">reverse</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">v</span><span class="o">.</span><span class="n">commit_ts</span> <span class="o">&lt;=</span> <span class="n">snapshot_ts</span> <span class="ow">and</span> <span class="n">v</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="n">COMMITTED</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">v</span><span class="o">.</span><span class="n">value</span>
+
+        <span class="k">return</span> <span class="kc">None</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>处理时钟偏差</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>- 最大时钟偏差：ε（如10ms）
+- 提交等待：等待ε时间确保全局可见
+- 读取等待：如果版本时间戳在[now-ε, now+ε]内，等待确定
+</code></pre></div>
+
+<ol start="4">
+<li><strong>优化策略</strong>：
+   - 本地快照：同一节点的事务共享快照
+   - 快照推进：定期推进最小活跃快照
+   - 因果一致性令牌：客户端携带已见最大时间戳</li>
+</ol>
+</details>
+<p><strong>习题4.6</strong>：证明在Snapshot Isolation下，写偏斜（Write Skew）异常是可能发生的，并设计一个检测机制。</p>
+<details>
+<summary>提示</summary>
+<p>构造一个具体的写偏斜场景，然后考虑如何追踪读写依赖。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p><strong>写偏斜示例</strong>：</p>
+<p>场景：医院值班系统，要求至少一名医生值班</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- 初始状态：Alice和Bob都在值班</span>
+<span class="c1">-- T1: Alice请假</span>
+<span class="k">BEGIN</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">doctors</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">on_duty</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">true</span><span class="w">  </span><span class="c1">-- 返回2</span>
+<span class="c1">-- 检查通过（2-1 &gt;= 1）</span>
+<span class="k">UPDATE</span><span class="w"> </span><span class="n">doctors</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="n">on_duty</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">false</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;Alice&#39;</span>
+<span class="k">COMMIT</span>
+
+<span class="c1">-- T2: Bob同时请假</span>
+<span class="k">BEGIN</span><span class="w">  </span>
+<span class="k">SELECT</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">doctors</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">on_duty</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">true</span><span class="w">  </span><span class="c1">-- 返回2</span>
+<span class="c1">-- 检查通过（2-1 &gt;= 1）</span>
+<span class="k">UPDATE</span><span class="w"> </span><span class="n">doctors</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="n">on_duty</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">false</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;Bob&#39;</span>
+<span class="k">COMMIT</span>
+
+<span class="c1">-- 结果：无人值班，违反约束！</span>
+</code></pre></div>
+
+<p><strong>证明</strong>：</p>
+<ol>
+<li>两个事务读取相同的快照（都看到2个医生值班）</li>
+<li>各自基于快照做出决策（可以请假）</li>
+<li>写入不同的记录（无写-写冲突）</li>
+<li>SI下两个事务都成功提交</li>
+<li>最终状态违反业务约束</li>
+</ol>
+<p><strong>检测机制设计</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">WriteSkewDetector</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">read_deps</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># txn -&gt; {read items}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">write_deps</span> <span class="o">=</span> <span class="p">{}</span> <span class="c1"># txn -&gt; {written items}</span>
+
+    <span class="k">def</span> <span class="nf">track_read</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">txn_id</span><span class="p">,</span> <span class="n">item</span><span class="p">,</span> <span class="n">predicate</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">txn_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">read_deps</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">read_deps</span><span class="p">[</span><span class="n">txn_id</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">read_deps</span><span class="p">[</span><span class="n">txn_id</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">item</span><span class="p">,</span> <span class="n">predicate</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">validate_write_skew</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">txn_id</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        检测危险结构：</span>
+<span class="sd">        T1 --read--&gt; Data &lt;--read-- T2</span>
+<span class="sd">              |                        |</span>
+<span class="sd">              v                        v</span>
+<span class="sd">            Write X                Write Y</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">my_reads</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">read_deps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">txn_id</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span>
+        <span class="n">my_writes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">write_deps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">txn_id</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span>
+
+        <span class="k">for</span> <span class="n">other_txn</span> <span class="ow">in</span> <span class="n">concurrent_transactions</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">other_txn</span> <span class="o">==</span> <span class="n">txn_id</span><span class="p">:</span>
+                <span class="k">continue</span>
+
+            <span class="n">other_reads</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">read_deps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">other_txn</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span>
+            <span class="n">other_writes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">write_deps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">other_txn</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span>
+
+            <span class="c1"># 检查是否读取了相同的数据</span>
+            <span class="n">common_reads</span> <span class="o">=</span> <span class="n">my_reads</span> <span class="o">&amp;</span> <span class="n">other_reads</span>
+
+            <span class="k">if</span> <span class="n">common_reads</span><span class="p">:</span>
+                <span class="c1"># 检查是否各自写入了不同的数据</span>
+                <span class="k">if</span> <span class="n">my_writes</span> <span class="ow">and</span> <span class="n">other_writes</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">my_writes</span> <span class="o">&amp;</span> <span class="n">other_writes</span> <span class="o">==</span> <span class="nb">set</span><span class="p">():</span>
+                        <span class="c1"># 检测到写偏斜模式</span>
+                        <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="nf">prevent_write_skew</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">txn_id</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;预防策略：提升读锁为写锁&quot;&quot;&quot;</span>
+        <span class="c1"># 方案1：SELECT FOR UPDATE</span>
+        <span class="c1"># 方案2：物化冲突（创建锁表）</span>
+        <span class="c1"># 方案3：使用SSI而非SI</span>
+        <span class="k">pass</span>
+</code></pre></div>
+
+<p><strong>预防方案</strong>：</p>
+<ol>
+<li><strong>显式锁定</strong>：SELECT ... FOR UPDATE</li>
+<li><strong>物化冲突</strong>：创建额外表记录约束</li>
+<li><strong>SSI</strong>：自动检测并阻止写偏斜</li>
+<li><strong>应用层重试</strong>：乐观锁 + 版本号检查</li>
+</ol>
+</details>
+<h2 id="_45">常见陷阱与错误</h2>
+<h3 id="1">1. 隔离级别误解</h3>
+<p><strong>陷阱</strong>：认为Repeatable Read完全防止幻读</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- MySQL InnoDB的RR实际使用Gap Lock防止幻读</span>
+<span class="c1">-- 但PostgreSQL的RR（实际是SI）允许幻读</span>
+</code></pre></div>
+
+<p><strong>正确理解</strong>：</p>
+<ul>
+<li>不同数据库的隔离级别实现不同</li>
+<li>测试实际行为，不要假设标准行为</li>
+<li>使用数据库特定的文档</li>
+</ul>
+<h3 id="2">2. 死锁处理不当</h3>
+<p><strong>陷阱</strong>：忽略死锁重试</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 错误：死锁后直接失败</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">execute_transaction</span><span class="p">()</span>
+<span class="k">except</span> <span class="n">DeadlockError</span><span class="p">:</span>
+    <span class="k">raise</span>  <span class="c1"># 用户看到错误</span>
+
+<span class="c1"># 正确：自动重试</span>
+<span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">MAX_RETRIES</span><span class="p">):</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">execute_transaction</span><span class="p">()</span>
+        <span class="k">break</span>
+    <span class="k">except</span> <span class="n">DeadlockError</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">attempt</span> <span class="o">==</span> <span class="n">MAX_RETRIES</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span>
+        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">exponential_backoff</span><span class="p">(</span><span class="n">attempt</span><span class="p">))</span>
+</code></pre></div>
+
+<h3 id="3">3. 长事务陷阱</h3>
+<p><strong>陷阱</strong>：在事务中执行耗时操作</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 错误：事务中调用外部API</span>
+<span class="n">BEGIN</span>
+<span class="n">SELECT</span> <span class="o">*</span> <span class="n">FROM</span> <span class="n">users</span> <span class="n">WHERE</span> <span class="nb">id</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">call_external_api</span><span class="p">()</span>  <span class="c1"># 可能需要几秒</span>
+<span class="n">UPDATE</span> <span class="n">users</span> <span class="n">SET</span> <span class="n">status</span> <span class="o">=</span> <span class="n">result</span>
+<span class="n">COMMIT</span>
+
+<span class="c1"># 正确：事务外准备数据</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">call_external_api</span><span class="p">()</span>
+<span class="n">BEGIN</span>
+<span class="n">SELECT</span> <span class="o">*</span> <span class="n">FROM</span> <span class="n">users</span> <span class="n">WHERE</span> <span class="nb">id</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="n">UPDATE</span> <span class="n">users</span> <span class="n">SET</span> <span class="n">status</span> <span class="o">=</span> <span class="n">result</span>
+<span class="n">COMMIT</span>
+</code></pre></div>
+
+<h3 id="4-mvcc">4. MVCC垃圾回收</h3>
+<p><strong>陷阱</strong>：忽视版本累积的影响</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- 监控版本链长度</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="k">MAX</span><span class="p">(</span><span class="n">version_count</span><span class="p">)</span><span class="w"> </span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">pg_stat_user_tables</span><span class="p">;</span>
+
+<span class="c1">-- 定期检查膨胀</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="n">schemaname</span><span class="p">,</span><span class="w"> </span><span class="n">tablename</span><span class="p">,</span><span class="w"> </span>
+<span class="w">       </span><span class="n">pg_size_pretty</span><span class="p">(</span><span class="n">pg_total_relation_size</span><span class="p">(</span><span class="n">schemaname</span><span class="o">||</span><span class="s1">&#39;.&#39;</span><span class="o">||</span><span class="n">tablename</span><span class="p">))</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="k">size</span><span class="p">,</span>
+<span class="w">       </span><span class="n">n_dead_tup</span><span class="p">,</span><span class="w"> </span><span class="n">n_live_tup</span><span class="p">,</span>
+<span class="w">       </span><span class="n">round</span><span class="p">(</span><span class="n">n_dead_tup</span><span class="p">::</span><span class="nb">numeric</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">NULLIF</span><span class="p">(</span><span class="n">n_live_tup</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">dead_ratio</span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">pg_stat_user_tables</span>
+<span class="k">WHERE</span><span class="w"> </span><span class="n">n_dead_tup</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1000</span>
+<span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">dead_ratio</span><span class="w"> </span><span class="k">DESC</span><span class="p">;</span>
+</code></pre></div>
+
+<h3 id="5">5. 乐观锁失败处理</h3>
+<p><strong>陷阱</strong>：无限重试导致活锁</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 错误：无退避的重试</span>
+<span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">try_optimistic_update</span><span class="p">():</span>
+        <span class="k">break</span>
+
+<span class="c1"># 正确：指数退避 + 最大重试</span>
+<span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">MAX_RETRIES</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">try_optimistic_update</span><span class="p">():</span>
+        <span class="k">break</span>
+    <span class="k">if</span> <span class="n">attempt</span> <span class="o">&lt;</span> <span class="n">MAX_RETRIES</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="mi">2</span> <span class="o">**</span> <span class="n">attempt</span> <span class="o">*</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># 降级到悲观锁</span>
+        <span class="n">do_pessimistic_update</span><span class="p">()</span>
+</code></pre></div>
+
+<h3 id="_46">调试技巧</h3>
+<ol>
+<li><strong>事务追踪</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- 启用事务日志</span>
+<span class="k">SET</span><span class="w"> </span><span class="n">log_transaction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">ON</span><span class="p">;</span>
+<span class="k">SET</span><span class="w"> </span><span class="n">log_lock_waits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">ON</span><span class="p">;</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>锁等待分析</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- 查看锁等待</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">pg_locks</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">granted</span><span class="p">;</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>死锁日志分析</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>解析死锁日志关键信息：
+
+- 涉及的事务ID
+- 等待的资源
+- 持有的锁
+- 事务执行的语句
+</code></pre></div>
+
+<ol start="4">
+<li><strong>性能诊断</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- 事务延迟分析</span>
+<span class="k">SELECT</span><span class="w"> </span>
+<span class="w">    </span><span class="n">query</span><span class="p">,</span>
+<span class="w">    </span><span class="n">mean_exec_time</span><span class="p">,</span>
+<span class="w">    </span><span class="n">stddev_exec_time</span><span class="p">,</span>
+<span class="w">    </span><span class="n">calls</span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">pg_stat_statements</span>
+<span class="k">WHERE</span><span class="w"> </span><span class="n">mean_exec_time</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1000</span>
+<span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">mean_exec_time</span><span class="w"> </span><span class="k">DESC</span><span class="p">;</span>
+</code></pre></div>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter3.html" class="nav-link prev">← 第3章：查询处理与优化</a><a href="chapter5.html" class="nav-link next">第5章：并发控制 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

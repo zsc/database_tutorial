@@ -1,0 +1,2172 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第9章：NoSQL数据库</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item " >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">数据库系统深度解析</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第1章：数据库系统架构</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第2章：存储与索引结构</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第3章：查询处理与优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第4章：事务处理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第5章：并发控制</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第6章：分布式基础</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第7章：分布式事务</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第8章：分布式查询处理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item active" >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第9章：NoSQL数据库</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第10章：内存数据库</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter11.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第11章：向量数据库与相似性搜索</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter12.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第12章：机器学习工作负载优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="9nosql">第9章：NoSQL数据库</h1>
+<h2 id="_1">章节大纲</h2>
+<h3 id="91">9.1 引言</h3>
+<ul>
+<li>NoSQL的兴起背景</li>
+<li>CAP理论与BASE原则</li>
+<li>NoSQL vs SQL的权衡</li>
+</ul>
+<h3 id="92">9.2 文档存储原理</h3>
+<ul>
+<li>文档模型设计</li>
+<li>JSON/BSON存储格式</li>
+<li>索引策略</li>
+<li>查询处理</li>
+<li>分片与复制</li>
+</ul>
+<h3 id="93">9.3 列族存储设计</h3>
+<ul>
+<li>宽列存储模型</li>
+<li>SSTable与LSM树</li>
+<li>Bloom Filter优化</li>
+<li>压缩策略</li>
+<li>读写路径优化</li>
+</ul>
+<h3 id="94">9.4 图数据库算法</h3>
+<ul>
+<li>图存储模型</li>
+<li>遍历算法</li>
+<li>最短路径算法</li>
+<li>社区检测</li>
+<li>分布式图处理</li>
+</ul>
+<h3 id="95">9.5 时序数据库优化</h3>
+<ul>
+<li>时序数据特点</li>
+<li>存储压缩</li>
+<li>降采样与聚合</li>
+<li>数据保留策略</li>
+<li>查询优化</li>
+</ul>
+<h3 id="96">9.6 多模型数据库</h3>
+<ul>
+<li>统一数据模型</li>
+<li>查询语言设计</li>
+<li>存储引擎架构</li>
+<li>事务处理</li>
+<li>性能权衡</li>
+</ul>
+<h3 id="97">9.7 本章小结</h3>
+<h3 id="98">9.8 常见陷阱与错误</h3>
+<h3 id="99">9.9 练习题</h3>
+<hr />
+<h2 id="91_1">9.1 引言</h2>
+<p>NoSQL数据库的兴起源于互联网规模应用对传统关系型数据库的挑战。当面对数十亿用户、PB级数据、毫秒级响应要求时，传统的ACID事务模型和严格的模式约束成为了扩展性的瓶颈。本章深入探讨各类NoSQL数据库的设计原理、实现技术和最佳实践，帮助您理解如何为不同的数据模型和访问模式选择合适的存储方案。</p>
+<h3 id="nosql">NoSQL的演进历程</h3>
+<p>NoSQL的发展经历了三个关键阶段：</p>
+<p><strong>第一代（2000-2005）</strong>：Memcached、Berkeley DB等简单键值存储，主要解决缓存问题。这一代系统功能单一，主要作为关系型数据库的补充。</p>
+<p><strong>第二代（2006-2010）</strong>：Google BigTable、Amazon Dynamo论文引发革命，Cassandra、HBase、MongoDB等系统涌现。这一代开始探索不同的数据模型和一致性权衡。</p>
+<p><strong>第三代（2011-现在）</strong>：NewSQL和多模型数据库兴起，如CockroachDB、FaunaDB。追求在保持可扩展性的同时提供更强的一致性保证和SQL支持。</p>
+<h3 id="nosql_1">NoSQL的核心理念</h3>
+<p>NoSQL（Not Only SQL）并非完全抛弃SQL，而是针对特定场景优化的数据管理方案。其核心理念包括：</p>
+<ol>
+<li><strong>模式灵活性</strong>：无需预定义严格的表结构，支持半结构化和非结构化数据</li>
+<li><strong>水平扩展性</strong>：通过增加节点而非升级硬件来提升容量和性能  </li>
+<li><strong>最终一致性</strong>：放松一致性要求以换取可用性和分区容错性</li>
+<li><strong>针对性优化</strong>：为特定数据模型和访问模式深度优化</li>
+<li><strong>开发者友好</strong>：提供更贴近应用程序数据结构的API</li>
+</ol>
+<h3 id="cap">CAP理论深度解析</h3>
+<p>CAP理论由Eric Brewer提出，Seth Gilbert和Nancy Lynch给出了正式证明。理解CAP需要明确各项的准确含义：</p>
+<p><strong>一致性（Consistency）</strong>：所有节点在同一时刻看到相同的数据。这里指的是线性一致性（Linearizability），是最强的一致性保证。</p>
+<p><strong>可用性（Availability）</strong>：每个请求都能收到响应，不管成功或失败。注意这要求所有非故障节点都必须响应。</p>
+<p><strong>分区容错性（Partition Tolerance）</strong>：系统在网络分区的情况下继续运行。在分布式系统中，网络分区是不可避免的，因此P实际上是必选项。</p>
+<div class="codehilite"><pre><span></span><code>        一致性(C)
+           /\
+          /  \
+         /    \
+        /  CA  \  ← 单机系统
+       /        \
+      /    P     \
+     /            \
+    /      CP  AP  \
+   /________________\
+可用性(A)        分区容错(P)
+
+实际选择：
+CP系统：HBase, MongoDB (主节点模式)
+AP系统：Cassandra, DynamoDB
+CA系统：单机关系型数据库（不考虑网络分区）
+</code></pre></div>
+
+<h3 id="cap_1">CAP的细微差别</h3>
+<p>实践中的CAP权衡比理论更复杂：</p>
+<ol>
+<li>
+<p><strong>可调一致性</strong>：许多系统允许per-request选择一致性级别
+   - Cassandra: ONE, QUORUM, ALL
+   - DynamoDB: Eventually Consistent, Strongly Consistent</p>
+</li>
+<li>
+<p><strong>部分可用性</strong>：系统可能降级运行而非完全不可用
+   - 只读模式
+   - 限流保护
+   - 优先级队列</p>
+</li>
+<li>
+<p><strong>一致性谱系</strong>：</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>强 ← → 弱
+线性一致性 &gt; 顺序一致性 &gt; 因果一致性 &gt; 最终一致性
+</code></pre></div>
+
+<h3 id="base">BASE原则的实践含义</h3>
+<p>BASE（Basically Available, Soft state, Eventual consistency）是NoSQL系统的设计原则：</p>
+<ul>
+<li><strong>基本可用（BA）</strong>：</li>
+<li>响应时间容忍：正常1ms，降级时100ms</li>
+<li>功能损失：关闭推荐系统，保留核心购买功能</li>
+<li>
+<p>数据损失：接受部分数据丢失（如点赞数）</p>
+</li>
+<li>
+<p><strong>软状态（S）</strong>：</p>
+</li>
+<li>数据可能过期：缓存TTL</li>
+<li>异步更新：写入立即返回，后台处理</li>
+<li>
+<p>版本冲突：多版本并存，需要解决机制</p>
+</li>
+<li>
+<p><strong>最终一致（E）</strong>：</p>
+</li>
+<li>收敛时间：通常秒级到分钟级</li>
+<li>冲突解决：Last-Write-Wins、Vector Clock、CRDT</li>
+<li>读修复：读取时检测并修复不一致</li>
+</ul>
+<h3 id="nosql-vs-rdbms">NoSQL vs RDBMS的技术权衡</h3>
+<p>| 维度 | RDBMS | NoSQL |</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>RDBMS</th>
+<th>NoSQL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>数据模型</strong></td>
+<td>固定模式，规范化</td>
+<td>灵活模式，反规范化</td>
+</tr>
+<tr>
+<td><strong>查询能力</strong></td>
+<td>复杂SQL，JOIN支持</td>
+<td>简单查询，应用层JOIN</td>
+</tr>
+<tr>
+<td><strong>事务支持</strong></td>
+<td>ACID，强一致性</td>
+<td>BASE，最终一致性</td>
+</tr>
+<tr>
+<td><strong>扩展方式</strong></td>
+<td>垂直扩展为主</td>
+<td>水平扩展为主</td>
+</tr>
+<tr>
+<td><strong>性能特点</strong></td>
+<td>复杂查询优化</td>
+<td>简单操作高吞吐</td>
+</tr>
+<tr>
+<td><strong>运维成本</strong></td>
+<td>单机简单，集群复杂</td>
+<td>分布式原生，自动化程度高</td>
+</tr>
+</tbody>
+</table>
+<h3 id="rule-of-thumb">Rule of Thumb</h3>
+<p>选择NoSQL数据库的决策框架：</p>
+<ul>
+<li><strong>选择文档数据库</strong>（MongoDB, CouchDB）：</li>
+<li>数据是嵌套的JSON结构</li>
+<li>查询模式以文档为单位</li>
+<li>需要灵活的模式演进</li>
+<li>
+<p>典型场景：内容管理、产品目录、用户画像</p>
+</li>
+<li>
+<p><strong>选择列族存储</strong>（Cassandra, HBase）：</p>
+</li>
+<li>需要存储大量稀疏数据</li>
+<li>写入量大且顺序读取为主</li>
+<li>时间序列或日志类数据</li>
+<li>
+<p>典型场景：IoT数据、用户行为日志、推荐系统</p>
+</li>
+<li>
+<p><strong>选择图数据库</strong>（Neo4j, Amazon Neptune）：</p>
+</li>
+<li>数据关系复杂，关系本身有属性</li>
+<li>需要多跳遍历和路径查询</li>
+<li>社交网络或知识图谱类应用</li>
+<li>
+<p>典型场景：社交网络、推荐引擎、欺诈检测</p>
+</li>
+<li>
+<p><strong>选择时序数据库</strong>（InfluxDB, TimescaleDB）：</p>
+</li>
+<li>处理带时间戳的指标数据</li>
+<li>需要高效的时间范围查询和聚合</li>
+<li>数据有明确的生命周期</li>
+<li>
+<p>典型场景：监控系统、IoT平台、金融数据</p>
+</li>
+<li>
+<p><strong>选择键值存储</strong>（Redis, DynamoDB）：</p>
+</li>
+<li>简单的键值访问模式</li>
+<li>需要极低延迟（微秒级）</li>
+<li>缓存或会话存储</li>
+<li>典型场景：缓存层、会话管理、排行榜</li>
+</ul>
+<h2 id="92_1">9.2 文档存储原理</h2>
+<p>文档数据库将数据组织为文档集合，每个文档是自包含的数据单元，通常以JSON、BSON或XML格式存储。MongoDB、CouchDB和Amazon DocumentDB是典型代表。文档模型特别适合处理层次化、半结构化的数据，避免了关系型数据库中复杂的JOIN操作。</p>
+<h3 id="_2">文档模型的哲学</h3>
+<p>文档数据库的设计哲学源于三个关键观察：</p>
+<ol>
+<li><strong>应用数据的自然形态</strong>：大多数应用程序处理的是对象或文档，而非扁平的行</li>
+<li><strong>访问局部性原理</strong>：相关数据通常一起访问，应该存储在一起</li>
+<li><strong>模式演化的需求</strong>：业务需求变化快，数据结构需要灵活演进</li>
+</ol>
+<h3 id="_3">文档模型设计</h3>
+<p>文档模型的核心优势是其嵌套结构能够自然地表达复杂对象：</p>
+<div class="codehilite"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;user_123&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;张三&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;profile&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;age&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">28</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;email&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;zhang@example.com&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;preferences&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;language&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;zh-CN&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;timezone&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Asia/Shanghai&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;notifications&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;email&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;sms&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;push&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">&quot;addresses&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;home&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;city&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;北京&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;street&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;中关村大街1号&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;primary&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;coordinates&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">&quot;lat&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">39.9042</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">&quot;lng&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">116.4074</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;work&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;city&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;上海&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;street&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;南京路100号&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">&quot;primary&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;orders&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;order_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ord_456&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;date&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2024-01-15&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;delivered&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;total&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">299.99</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">&quot;product_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;prod_789&quot;</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;无线耳机&quot;</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">&quot;price&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">299.99</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;created_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2023-01-01T00:00:00Z&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;updated_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2024-01-15T10:30:00Z&quot;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h3 id="_4">设计模式与反模式</h3>
+<p><strong>有效的设计模式：</strong></p>
+<ol>
+<li><strong>嵌入模式（Embedding）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 好的例子：用户和其设置</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;user_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;123&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;settings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;theme&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;dark&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;language&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;zh-CN&quot;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>适用场景：</p>
+<ul>
+<li>一对一关系</li>
+<li>一对少关系（&lt;100）</li>
+<li>数据总是一起访问</li>
+<li>子文档不会无限增长</li>
+</ul>
+<ol start="2">
+<li><strong>引用模式（Referencing）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 用户文档</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;user_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;123&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;张三&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;post_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;post_1&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;post_2&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;post_3&quot;</span><span class="p">]</span>
+<span class="p">}</span>
+<span class="c1">// 独立的帖子文档</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;post_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;post_1&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;author_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;123&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>适用场景：</p>
+<ul>
+<li>一对多关系（&gt;1000）</li>
+<li>数据独立访问和更新</li>
+<li>避免文档过大</li>
+</ul>
+<ol start="3">
+<li><strong>混合模式（Hybrid）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 存储最近N条，完整列表用引用</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;user_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;123&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;recent_orders&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">&quot;order_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;o1&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;date&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2024-01&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;total&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">&quot;order_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;o2&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;date&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2024-01&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;total&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">200</span><span class="p">}</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;all_order_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;o1&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;o2&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;o3&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;o4&quot;</span><span class="p">,</span><span class="w"> </span><span class="err">...</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>桶模式（Bucket Pattern）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 时序数据分桶存储</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;sensor_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;sensor_001&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;start_time&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2024-01-15T00:00:00Z&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;end_time&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2024-01-15T01:00:00Z&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;measurements&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">&quot;timestamp&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;00:00:00&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;temp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">25.1</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">&quot;timestamp&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;00:00:10&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;temp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">25.2</span><span class="p">},</span>
+<span class="w">    </span><span class="c1">// ... 最多360个测量值（1小时，10秒间隔）</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">360</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;sum_temp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">9036</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;min_temp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">24.8</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;max_temp&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">25.5</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><strong>设计原则：</strong></p>
+<ol>
+<li><strong>嵌入 vs 引用决策树</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>数据关系分析
+     │
+     ├─ 是否一起访问？
+     │   ├─ 总是 → 考虑嵌入
+     │   └─ 偶尔 → 考虑引用
+     │
+     ├─ 更新频率？
+     │   ├─ 子文档独立更新 → 引用
+     │   └─ 一起更新 → 嵌入
+     │
+     ├─ 数据大小？
+     │   ├─ 可能超16MB → 引用
+     │   └─ 远小于16MB → 嵌入
+     │
+     └─ 一对多基数？
+         ├─ &lt;100 → 嵌入
+         ├─ 100-1000 → 混合
+         └─ &gt;1000 → 引用
+</code></pre></div>
+
+<ol start="2">
+<li>
+<p><strong>文档大小限制</strong>：
+   - MongoDB限制单文档16MB
+   - 建议控制在1MB以内以优化性能
+   - 使用GridFS存储大文件</p>
+</li>
+<li>
+<p><strong>原子性边界</strong>：
+   - 文档是原子操作的最小单位
+   - 需要事务的数据应在同一文档
+   - MongoDB 4.0+支持多文档事务，但有性能开销</p>
+</li>
+</ol>
+<h3 id="bson">存储格式：BSON</h3>
+<p>BSON（Binary JSON）是JSON的二进制编码，提供了额外的数据类型和高效的遍历：</p>
+<div class="codehilite"><pre><span></span><code>BSON文档结构：
+┌────────────┬────────────┬────────────┬─────┐
+│  总长度    │  元素1     │  元素2     │ ... │ 
+│  (4字节)   │            │            │     │
+└────────────┴────────────┴────────────┴─────┘
+
+元素结构：
+┌──────┬───────────┬───────────┬───────┐
+│ 类型 │  字段名   │    值     │  \x00 │
+│(1字节)│  (字符串) │  (变长)   │       │
+└──────┴───────────┴───────────┴───────┘
+</code></pre></div>
+
+<p>BSON的优势：</p>
+<ul>
+<li><strong>类型丰富</strong>：支持Date、ObjectId、Binary等原生类型</li>
+<li><strong>遍历高效</strong>：包含长度信息，可快速跳过不需要的字段</li>
+<li><strong>部分更新</strong>：支持原地更新，减少写入放大</li>
+</ul>
+<h3 id="_5">索引策略</h3>
+<p>文档数据库的索引比关系型数据库更加灵活：</p>
+<ol>
+<li><strong>单字段索引</strong>：最基本的索引类型</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>db.users.createIndex({&quot;name&quot;: 1})
+</code></pre></div>
+
+<ol start="2">
+<li><strong>复合索引</strong>：多个字段的组合索引，遵循最左前缀原则</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>db.users.createIndex({&quot;profile.age&quot;: 1, &quot;profile.city&quot;: 1})
+</code></pre></div>
+
+<ol start="3">
+<li><strong>多键索引</strong>：自动为数组字段的每个元素创建索引项</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="nx">db</span><span class="p">.</span><span class="nx">users</span><span class="p">.</span><span class="nx">createIndex</span><span class="p">({</span><span class="s">&quot;profile.addresses.city&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">})</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>文本索引</strong>：支持全文搜索</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>db.articles.createIndex({&quot;content&quot;: &quot;text&quot;})
+</code></pre></div>
+
+<ol start="5">
+<li><strong>地理空间索引</strong>：支持地理位置查询</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>db.places.createIndex({&quot;location&quot;: &quot;2dsphere&quot;})
+</code></pre></div>
+
+<h3 id="_6">查询处理</h3>
+<p>文档数据库的查询处理需要处理嵌套结构和数组：</p>
+<p><strong>查询计划生成：</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="x">查询：db.users.find(</span><span class="cp">{</span><span class="s2">&quot;profile.age&quot;</span><span class="o">:</span> <span class="cp">{</span><span class="nv">$gt</span><span class="o">:</span> <span class="m">25</span><span class="cp">}</span><span class="o">,</span> <span class="s2">&quot;orders.total&quot;</span><span class="o">:</span> <span class="cp">{</span><span class="nv">$gt</span><span class="o">:</span> <span class="m">1000</span><span class="cp">}}</span><span class="x">)</span>
+
+<span class="x">执行计划：</span>
+<span class="x">┌─────────────────┐</span>
+<span class="x">│   Collection    │</span>
+<span class="x">│     Scan        │</span>
+<span class="x">└────────┬────────┘</span>
+<span class="x">         │</span>
+<span class="x">    ┌────▼────┐</span>
+<span class="x">    │ Filter  │ profile.age &gt; 25</span>
+<span class="x">    └────┬────┘</span>
+<span class="x">         │</span>
+<span class="x">    ┌────▼────┐</span>
+<span class="x">    │ Filter  │ orders.total &gt; 1000</span>
+<span class="x">    └────┬────┘</span>
+<span class="x">         │</span>
+<span class="x">    ┌────▼────┐</span>
+<span class="x">    │ Project │</span>
+<span class="x">    └─────────┘</span>
+</code></pre></div>
+
+<p><strong>查询优化技术：</strong></p>
+<ol>
+<li><strong>索引选择</strong>：基于选择性和覆盖度选择最优索引</li>
+<li><strong>查询重写</strong>：将复杂查询分解为简单操作</li>
+<li><strong>管道优化</strong>：在聚合管道中尽早过滤和投影</li>
+</ol>
+<h3 id="_7">分片与复制</h3>
+<p>文档数据库通过分片实现水平扩展：</p>
+<div class="codehilite"><pre><span></span><code>分片架构：
+┌──────────────────────────────────────┐
+│          应用程序                     │
+└────────────┬─────────────────────────┘
+             │
+    ┌────────▼────────┐
+    │   Mongos路由    │
+    └────┬───────┬────┘
+         │       │
+    ┌────▼───┐ ┌▼─────┐
+    │ Shard1 │ │Shard2│
+    │ RS1    │ │ RS2  │
+    └────────┘ └──────┘
+</code></pre></div>
+
+<p><strong>分片键选择原则：</strong></p>
+<ol>
+<li><strong>高基数</strong>：分片键应有足够多的不同值</li>
+<li><strong>写分散</strong>：避免所有写入集中到单个分片</li>
+<li><strong>查询隔离</strong>：常见查询应该能够定位到特定分片</li>
+</ol>
+<p><strong>复制集机制：</strong></p>
+<ul>
+<li><strong>主从复制</strong>：一个主节点处理写入，多个从节点复制数据</li>
+<li><strong>自动故障转移</strong>：主节点失败时，自动选举新主节点</li>
+<li><strong>读偏好设置</strong>：可配置从节点读取以分散负载</li>
+</ul>
+<h2 id="93_1">9.3 列族存储设计</h2>
+<p>列族存储（Wide Column Store）如Cassandra、HBase和Amazon DynamoDB，采用了不同于行存储的数据组织方式，特别适合处理稀疏数据和高吞吐量写入。</p>
+<h3 id="_8">数据模型</h3>
+<p>列族存储的数据模型可以理解为一个多维映射：</p>
+<div class="codehilite"><pre><span></span><code>(RowKey, ColumnFamily:Column, Timestamp) → Value
+</code></pre></div>
+
+<p>逻辑视图：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">RowKey</span><span class="o">:</span><span class="w"> </span><span class="n">user_123</span>
+<span class="err">┌─────────────────────────────────────────────────────┐</span>
+<span class="err">│</span><span class="w"> </span><span class="n">ColumnFamily</span><span class="o">:</span><span class="w"> </span><span class="n">profile</span><span class="w">                               </span><span class="err">│</span>
+<span class="err">├──────────────┬──────────────┬──────────────────────┤</span>
+<span class="err">│</span><span class="w"> </span><span class="n">name</span><span class="o">:</span><span class="w">        </span><span class="err">│</span><span class="w"> </span><span class="n">age</span><span class="o">:</span><span class="w">         </span><span class="err">│</span><span class="w"> </span><span class="n">email</span><span class="o">:</span><span class="w">               </span><span class="err">│</span>
+<span class="err">│</span><span class="w"> </span><span class="s2">&quot;张三&quot;</span><span class="w">       </span><span class="err">│</span><span class="w"> </span><span class="mi">28</span><span class="w">           </span><span class="err">│</span><span class="w"> </span><span class="s2">&quot;zhang@example.com&quot;</span><span class="w">  </span><span class="err">│</span>
+<span class="err">├──────────────┴──────────────┴──────────────────────┤</span>
+<span class="err">│</span><span class="w"> </span><span class="n">ColumnFamily</span><span class="o">:</span><span class="w"> </span><span class="n">activity</span><span class="w">                              </span><span class="err">│</span>
+<span class="err">├──────────────┬──────────────┬──────────────────────┤</span>
+<span class="err">│</span><span class="w"> </span><span class="n">login</span><span class="o">:</span><span class="mi">2024</span><span class="o">:</span><span class="mi">01</span><span class="err">│</span><span class="w"> </span><span class="n">login</span><span class="o">:</span><span class="mi">2024</span><span class="o">:</span><span class="mi">02</span><span class="err">│</span><span class="w"> </span><span class="n">purchase</span><span class="o">:</span><span class="mi">2024</span><span class="o">:</span><span class="mi">01</span><span class="o">:</span><span class="mi">15</span><span class="w">  </span><span class="err">│</span>
+<span class="err">│</span><span class="w"> </span><span class="mi">15</span><span class="w">           </span><span class="err">│</span><span class="w"> </span><span class="mi">8</span><span class="w">            </span><span class="err">│</span><span class="w"> </span><span class="s2">&quot;order_456&quot;</span><span class="w">          </span><span class="err">│</span>
+<span class="err">└──────────────┴──────────────┴──────────────────────┘</span>
+</code></pre></div>
+
+<p><strong>设计特点：</strong></p>
+<ol>
+<li><strong>稀疏性</strong>：不存在的列不占用存储空间</li>
+<li><strong>动态列</strong>：可以在运行时添加新列，无需改变模式</li>
+<li><strong>列族分组</strong>：相关列组织在一起，提高局部性</li>
+<li><strong>版本控制</strong>：每个单元格可以保存多个时间戳版本</li>
+</ol>
+<h3 id="lsmsstable">LSM树与SSTable</h3>
+<p>列族存储普遍采用LSM（Log-Structured Merge）树结构：</p>
+<div class="codehilite"><pre><span></span><code>写入路径：
+          写入请求
+              │
+              ▼
+         ┌─────────┐
+         │ MemTable│ (内存，可变)
+         └────┬────┘
+              │ 达到阈值
+              ▼
+         ┌─────────┐
+         │SSTable 0│ (磁盘，不可变)
+         └────┬────┘
+              │ Compaction
+              ▼
+    ┌─────────────────────┐
+    │   SSTable Level 1   │
+    └──────────┬──────────┘
+               │
+         ┌─────▼─────┐
+         │  Level 2  │
+         └───────────┘
+</code></pre></div>
+
+<p><strong>SSTable（Sorted String Table）结构：</strong></p>
+<div class="codehilite"><pre><span></span><code>┌──────────────────────────────────────┐
+│          数据块 (Data Blocks)         │
+│  ┌────────┬────────┬────────┐       │
+│  │ Block1 │ Block2 │ Block3 │ ...   │
+│  └────────┴────────┴────────┘       │
+├──────────────────────────────────────┤
+│         索引块 (Index Block)          │
+│    记录每个数据块的起始key            │
+├──────────────────────────────────────┤
+│      布隆过滤器 (Bloom Filter)        │
+│    快速判断key是否可能存在            │
+├──────────────────────────────────────┤
+│         元数据 (Metadata)             │
+│    文件信息、统计数据等               │
+└──────────────────────────────────────┘
+</code></pre></div>
+
+<h3 id="compaction">Compaction策略</h3>
+<p>Compaction是LSM树的核心操作，用于合并SSTable和清理过期数据：</p>
+<ol>
+<li>
+<p><strong>Size-Tiered Compaction</strong>
+   - 相似大小的SSTable合并
+   - 写入放大较小，但空间放大较大
+   - 适合写密集型工作负载</p>
+</li>
+<li>
+<p><strong>Leveled Compaction</strong>
+   - SSTable分层，每层大小呈指数增长
+   - 空间放大小，但写入放大大
+   - 适合读密集型工作负载</p>
+</li>
+<li>
+<p><strong>Time-Window Compaction</strong>
+   - 按时间窗口组织SSTable
+   - 适合时序数据，便于过期数据清理</p>
+</li>
+</ol>
+<h3 id="bloom-filter">Bloom Filter优化</h3>
+<p>布隆过滤器用于快速判断key是否可能存在于SSTable中：</p>
+<div class="codehilite"><pre><span></span><code>布隆过滤器原理：
+输入: key = &quot;user_123&quot;
+      ↓
+   哈希函数
+  h1, h2, h3
+      ↓
+位数组: [0,1,0,1,1,0,1,0,1,0,1,1]
+         ↑   ↑     ↑
+        h1  h2    h3
+
+判断：所有位置都为1 → 可能存在
+     任一位置为0 → 肯定不存在
+</code></pre></div>
+
+<p><strong>参数调优：</strong></p>
+<ul>
+<li>假阳性率 $p ≈ (1 - e^{-kn/m})^k$</li>
+<li>其中 $m$ 是位数组大小，$n$ 是元素数量，$k$ 是哈希函数个数</li>
+<li>最优哈希函数个数：$k = (m/n) \ln 2$</li>
+</ul>
+<h3 id="_9">读写路径优化</h3>
+<p><strong>写入优化：</strong></p>
+<ol>
+<li><strong>批量写入</strong>：将多个写操作合并，减少I/O次数</li>
+<li><strong>预写日志</strong>：先写WAL保证持久性，再写MemTable</li>
+<li><strong>异步刷新</strong>：后台线程负责将MemTable刷新到磁盘</li>
+</ol>
+<p><strong>读取优化：</strong></p>
+<ol>
+<li><strong>多级缓存</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>读取请求
+    ↓
+MemTable (最新数据)
+    ↓ 未命中
+Block Cache (热数据块)
+    ↓ 未命中
+SSTable (磁盘文件)
+</code></pre></div>
+
+<ol start="2">
+<li>
+<p><strong>索引优化</strong>：
+   - 稀疏索引减少内存占用
+   - 前缀压缩减少索引大小
+   - 多级索引支持大文件</p>
+</li>
+<li>
+<p><strong>读取合并</strong>：
+   从多个SSTable读取数据并合并，返回最新版本</p>
+</li>
+</ol>
+<h3 id="_10">压缩策略</h3>
+<p>列族存储的列式组织天然适合压缩：</p>
+<ol>
+<li><strong>前缀压缩</strong>：相邻key共享前缀</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">原始</span><span class="o">:</span><span class="w"> </span><span class="n">user_001_profile</span><span class="o">,</span><span class="w"> </span><span class="n">user_001_activity</span><span class="o">,</span><span class="w"> </span><span class="n">user_002_profile</span>
+<span class="err">压缩</span><span class="o">:</span><span class="w"> </span><span class="n">user_001_profile</span><span class="o">,</span><span class="w"> </span><span class="o">[</span><span class="mi">8</span><span class="o">]</span><span class="n">activity</span><span class="o">,</span><span class="w"> </span><span class="n">user_002_profile</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>字典编码</strong>：高重复值用字典替换</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">原始</span><span class="o">:</span><span class="w"> </span><span class="n">Beijing</span><span class="o">,</span><span class="w"> </span><span class="n">Shanghai</span><span class="o">,</span><span class="w"> </span><span class="n">Beijing</span><span class="o">,</span><span class="w"> </span><span class="n">Beijing</span><span class="o">,</span><span class="w"> </span><span class="n">Shanghai</span>
+<span class="err">字典</span><span class="o">:</span><span class="w"> </span><span class="o">{</span><span class="mi">0</span><span class="o">:</span><span class="w"> </span><span class="n">Beijing</span><span class="o">,</span><span class="w"> </span><span class="mi">1</span><span class="o">:</span><span class="w"> </span><span class="n">Shanghai</span><span class="o">}</span>
+<span class="err">编码</span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="o">,</span><span class="w"> </span><span class="mi">1</span><span class="o">,</span><span class="w"> </span><span class="mi">0</span><span class="o">,</span><span class="w"> </span><span class="mi">0</span><span class="o">,</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>游程编码</strong>：连续相同值压缩</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">原始</span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="o">,</span><span class="mi">0</span><span class="o">,</span><span class="mi">0</span><span class="o">,</span><span class="mi">0</span><span class="o">,</span><span class="mi">1</span><span class="o">,</span><span class="mi">1</span><span class="o">,</span><span class="mi">1</span><span class="o">,</span><span class="mi">2</span><span class="o">,</span><span class="mi">2</span><span class="o">,</span><span class="mi">2</span><span class="o">,</span><span class="mi">2</span><span class="o">,</span><span class="mi">2</span>
+<span class="err">编码</span><span class="o">:</span><span class="w"> </span><span class="o">(</span><span class="mi">0</span><span class="o">,</span><span class="mi">4</span><span class="o">),</span><span class="w"> </span><span class="o">(</span><span class="mi">1</span><span class="o">,</span><span class="mi">3</span><span class="o">),</span><span class="w"> </span><span class="o">(</span><span class="mi">2</span><span class="o">,</span><span class="mi">5</span><span class="o">)</span>
+</code></pre></div>
+
+<h3 id="rule-of-thumb_1">Rule of Thumb</h3>
+<ul>
+<li><strong>MemTable大小</strong>：通常设置为64MB-256MB，根据写入速率调整</li>
+<li><strong>SSTable大小</strong>：Level 0通常5-10MB，后续层级指数增长</li>
+<li><strong>Bloom Filter大小</strong>：每个key分配10 bits可达到1%假阳性率</li>
+<li><strong>Block大小</strong>：通常4KB-64KB，热数据用小块，冷数据用大块</li>
+</ul>
+<h2 id="94_1">9.4 图数据库算法</h2>
+<p>图数据库如Neo4j、Amazon Neptune和ArangoDB专门用于存储和查询高度互联的数据。社交网络、知识图谱、推荐系统等场景中，实体间的关系往往比实体本身更重要。</p>
+<h3 id="_11">图存储模型</h3>
+<p>图数据库主要有两种存储模型：</p>
+<ol>
+<li><strong>原生图存储（Native Graph Storage）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>节点存储：
+┌────────┬────────┬──────────┬────────────┐
+│ NodeID │ Labels │Properties│ Relations  │
+├────────┼────────┼──────────┼────────────┤
+│   1    │ Person │ {name:   │ →[2,3,4]   │
+│        │        │  &quot;张三&quot;} │            │
+└────────┴────────┴──────────┴────────────┘
+
+边存储：
+┌────────┬────────┬────────┬──────────┬─────────┐
+│ EdgeID │  Type  │ Source │  Target  │Properties│
+├────────┼────────┼────────┼──────────┼─────────┤
+│   101  │ KNOWS  │   1    │    2     │{since:  │
+│        │        │        │          │ 2020}   │
+└────────┴────────┴────────┴──────────┴─────────┘
+</code></pre></div>
+
+<ol start="2">
+<li><strong>索引邻接列表（Index-Free Adjacency）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>节点记录：
+┌──────────────────────────────────┐
+│ NodeID: 1                        │
+│ Properties: {name: &quot;张三&quot;}       │
+│ FirstOutEdge: →Edge_101          │
+│ FirstInEdge: →Edge_205           │
+└──────────────────────────────────┘
+          │
+          ▼
+边记录（双向链表）：
+┌──────────────────────────────────┐
+│ EdgeID: 101                      │
+│ Type: KNOWS                      │
+│ StartNode: →Node_1               │
+│ EndNode: →Node_2                 │
+│ NextOutEdge: →Edge_102           │
+│ NextInEdge: NULL                 │
+│ Properties: {since: 2020}        │
+└──────────────────────────────────┘
+</code></pre></div>
+
+<h3 id="_12">图遍历算法</h3>
+<p><strong>深度优先搜索（DFS）</strong></p>
+<div class="codehilite"><pre><span></span><code>DFS(start_node, visited=∅):
+    visited.add(start_node)
+    for neighbor in start_node.neighbors:
+        if neighbor ∉ visited:
+            DFS(neighbor, visited)
+
+栈实现：
+┌─────┐
+│  A  │ ← 当前节点
+├─────┤
+│  B  │
+├─────┤
+│  C  │
+└─────┘
+</code></pre></div>
+
+<p><strong>广度优先搜索（BFS）</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">BFS</span><span class="p">(</span><span class="n">start_node</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="n">queue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">[</span><span class="n">start_node</span><span class="o">]</span>
+<span class="w">    </span><span class="n">visited</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="err">{</span><span class="n">start_node</span><span class="err">}</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="n">queue</span><span class="w"> </span><span class="err">≠</span><span class="w"> </span><span class="err">∅:</span>
+<span class="w">        </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">queue</span><span class="p">.</span><span class="n">dequeue</span><span class="p">()</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="n">neighbor</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="nl">neighbors</span><span class="p">:</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="n">neighbor</span><span class="w"> </span><span class="err">∉</span><span class="w"> </span><span class="nl">visited</span><span class="p">:</span>
+<span class="w">                </span><span class="n">visited</span><span class="p">.</span><span class="k">add</span><span class="p">(</span><span class="n">neighbor</span><span class="p">)</span>
+<span class="w">                </span><span class="n">queue</span><span class="p">.</span><span class="n">enqueue</span><span class="p">(</span><span class="n">neighbor</span><span class="p">)</span>
+
+<span class="n">队列实现</span><span class="err">：</span>
+<span class="err">←</span><span class="w"> </span><span class="o">[</span><span class="n">D, E, F</span><span class="o">]</span><span class="w"> </span><span class="err">←</span><span class="w"> </span><span class="n">出队方向</span>
+<span class="w">     </span><span class="err">↑</span>
+<span class="w">   </span><span class="n">入队方向</span>
+</code></pre></div>
+
+<p><strong>双向搜索优化</strong>
+从起点和终点同时搜索，相遇即找到路径：</p>
+<div class="codehilite"><pre><span></span><code>起点搜索空间     终点搜索空间
+    ○─○─●           ●─○─○
+   /│\  │           │  /│\
+  ○─○─○ ●           ● ○─○─○
+        ↑           ↑
+        └───相遇点──┘
+搜索空间：O(b^(d/2)) vs O(b^d)
+</code></pre></div>
+
+<h3 id="_13">最短路径算法</h3>
+<p><strong>Dijkstra算法</strong>
+适用于非负权重图：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">优先队列状态</span><span class="err">：</span>
+<span class="err">┌──────┬──────┬────────┐</span>
+<span class="err">│</span><span class="w"> </span><span class="n">Node</span><span class="w"> </span><span class="err">│</span><span class="w"> </span><span class="n">Dist</span><span class="w"> </span><span class="err">│</span><span class="w"> </span><span class="n">Parent</span><span class="w"> </span><span class="err">│</span>
+<span class="err">├──────┼──────┼────────┤</span>
+<span class="err">│</span><span class="w">  </span><span class="n">A</span><span class="w">   </span><span class="err">│</span><span class="w">  </span><span class="mi">0</span><span class="w">   </span><span class="err">│</span><span class="w">  </span><span class="k">NULL</span><span class="w">  </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="n">B</span><span class="w">   </span><span class="err">│</span><span class="w">  </span><span class="mi">5</span><span class="w">   </span><span class="err">│</span><span class="w">   </span><span class="n">A</span><span class="w">    </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="n">C</span><span class="w">   </span><span class="err">│</span><span class="w">  </span><span class="mi">8</span><span class="w">   </span><span class="err">│</span><span class="w">   </span><span class="n">B</span><span class="w">    </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="n">D</span><span class="w">   </span><span class="err">│</span><span class="w">  </span><span class="err">∞</span><span class="w">   </span><span class="err">│</span><span class="w">  </span><span class="k">NULL</span><span class="w">  </span><span class="err">│</span>
+<span class="err">└──────┴──────┴────────┘</span>
+
+<span class="n">松弛操作</span><span class="err">：</span>
+<span class="k">if</span><span class="w"> </span><span class="n">dist</span><span class="o">[</span><span class="n">u</span><span class="o">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">weight</span><span class="p">(</span><span class="n">u</span><span class="p">,</span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">dist</span><span class="o">[</span><span class="n">v</span><span class="o">]</span><span class="err">:</span>
+<span class="w">    </span><span class="n">dist</span><span class="o">[</span><span class="n">v</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dist</span><span class="o">[</span><span class="n">u</span><span class="o">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">weight</span><span class="p">(</span><span class="n">u</span><span class="p">,</span><span class="n">v</span><span class="p">)</span>
+<span class="w">    </span><span class="n">parent</span><span class="o">[</span><span class="n">v</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">u</span>
+</code></pre></div>
+
+<p><strong>A*算法</strong>
+使用启发式函数加速搜索：</p>
+<div class="codehilite"><pre><span></span><code>f(n) = g(n) + h(n)
+
+- g(n): 起点到n的实际距离
+- h(n): n到终点的估计距离（启发式）
+
+常用启发式函数：
+
+- 欧几里得距离: √((x₂-x₁)² + (y₂-y₁)²)
+- 曼哈顿距离: |x₂-x₁| + |y₂-y₁|
+</code></pre></div>
+
+<p><strong>Floyd-Warshall算法</strong>
+计算所有点对最短路径：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">for</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="mf">1.</span><span class="p">.</span><span class="nl">n</span><span class="p">:</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="mf">1.</span><span class="p">.</span><span class="nl">n</span><span class="p">:</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="mf">1.</span><span class="p">.</span><span class="nl">n</span><span class="p">:</span>
+<span class="w">            </span><span class="n">dist</span><span class="o">[</span><span class="n">i</span><span class="o">][</span><span class="n">j</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">min</span><span class="p">(</span><span class="n">dist</span><span class="o">[</span><span class="n">i</span><span class="o">][</span><span class="n">j</span><span class="o">]</span><span class="p">,</span><span class="w"> </span>
+<span class="w">                           </span><span class="n">dist</span><span class="o">[</span><span class="n">i</span><span class="o">][</span><span class="n">k</span><span class="o">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">dist</span><span class="o">[</span><span class="n">k</span><span class="o">][</span><span class="n">j</span><span class="o">]</span><span class="p">)</span>
+
+<span class="n">动态规划思想</span><span class="err">：</span><span class="n">考虑是否经过中间节点k</span>
+</code></pre></div>
+
+<h3 id="_14">社区检测算法</h3>
+<p><strong>标签传播算法（Label Propagation）</strong></p>
+<div class="codehilite"><pre><span></span><code>初始化：每个节点唯一标签
+迭代：
+
+1. 随机排序节点
+2. 每个节点采用邻居中最频繁的标签
+3. 重复直到收敛
+
+示例迭代：
+迭代0: [1][2][3][4][5]
+迭代1: [1][1][3][3][5]
+迭代2: [1][1][3][3][3]
+收敛:  社区1:{1,2}, 社区2:{3,4,5}
+</code></pre></div>
+
+<p><strong>Louvain算法</strong>
+基于模块度优化的社区检测：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">模块度</span><span class="w"> </span><span class="n">Q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="o">/</span><span class="mi">2</span><span class="n">m</span><span class="w"> </span><span class="err">∑ᵢⱼ</span><span class="p">[</span><span class="n">Aᵢⱼ</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">kᵢkⱼ</span><span class="o">/</span><span class="mi">2</span><span class="n">m</span><span class="p">]</span><span class="err">δ</span><span class="p">(</span><span class="n">cᵢ</span><span class="p">,</span><span class="n">cⱼ</span><span class="p">)</span>
+
+<span class="err">两阶段迭代：</span>
+
+<span class="mf">1.</span><span class="w"> </span><span class="err">局部移动：节点移动到能最大化模块度的社区</span>
+<span class="mf">2.</span><span class="w"> </span><span class="err">社区聚合：将社区压缩为超节点，构建新图</span>
+
+<span class="err">┌───────┐</span><span class="w">     </span><span class="err">┌───────┐</span><span class="w">     </span><span class="err">┌───┐</span>
+<span class="err">│细粒度</span><span class="w"> </span><span class="err">│</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">│中粒度</span><span class="w"> </span><span class="err">│</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">│粗粒度│</span>
+<span class="err">│</span><span class="w">  </span><span class="err">社区</span><span class="w"> </span><span class="err">│</span><span class="w">     </span><span class="err">│</span><span class="w">  </span><span class="err">社区</span><span class="w"> </span><span class="err">│</span><span class="w">     </span><span class="err">│社区│</span>
+<span class="err">└───────┘</span><span class="w">     </span><span class="err">└───────┘</span><span class="w">     </span><span class="err">└───┘</span>
+</code></pre></div>
+
+<h3 id="_15">分布式图处理</h3>
+<p><strong>Pregel模型（Bulk Synchronous Parallel）</strong></p>
+<div class="codehilite"><pre><span></span><code>超步<span class="ss">(</span><span class="nv">Superstep</span><span class="ss">)</span>执行：
+┌─────────────────────────────┐
+│<span class="w">   </span><span class="nv">Compute</span><span class="w"> </span><span class="ss">(</span>本地计算<span class="ss">)</span><span class="w">         </span>│
+├─────────────────────────────┤
+│<span class="w">   </span><span class="k">Send</span><span class="w"> </span><span class="nv">Messages</span><span class="w"> </span><span class="ss">(</span>发送消息<span class="ss">)</span><span class="w">   </span>│
+├─────────────────────────────┤
+│<span class="w">   </span><span class="nv">Barrier</span><span class="w"> </span><span class="ss">(</span>全局同步<span class="ss">)</span><span class="w">         </span>│
+└─────────────────────────────┘
+<span class="w">        </span>↓<span class="w"> </span>下一超步
+
+顶点状态机：
+<span class="nv">Active</span><span class="w"> </span>→<span class="w"> </span><span class="nv">Compute</span><span class="w"> </span>→<span class="w"> </span><span class="nv">Active</span><span class="o">/</span><span class="nv">Inactive</span>
+<span class="w">         </span>↑<span class="w">              </span>│
+<span class="w">         </span>└──收到消息────┘
+</code></pre></div>
+
+<p><strong>图分区策略</strong></p>
+<ol>
+<li><strong>边分区（Edge-Cut）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>节点分配到不同分区，边可能跨分区
+分区1: {A, B}  分区2: {C, D}
+跨分区边: B→C
+</code></pre></div>
+
+<ol start="2">
+<li><strong>点分区（Vertex-Cut）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>边分配到分区，高度节点可能复制
+分区1: A→B, A→C
+分区2: A→D, B→D
+节点A在两个分区都有副本
+</code></pre></div>
+
+<h3 id="_16">图查询优化</h3>
+<p><strong>模式匹配优化</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="err">查询模式：</span>
+<span class="n">MATCH</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="o">:</span><span class="n">Person</span><span class="p">)</span><span class="o">-</span><span class="p">[</span><span class="o">:</span><span class="n">KNOWS</span><span class="p">]</span><span class="o">-&gt;</span><span class="p">(</span><span class="n">b</span><span class="o">:</span><span class="n">Person</span><span class="p">)</span><span class="o">-</span><span class="p">[</span><span class="o">:</span><span class="n">LIKES</span><span class="p">]</span><span class="o">-&gt;</span><span class="p">(</span><span class="n">c</span><span class="o">:</span><span class="n">Product</span><span class="p">)</span>
+<span class="n">WHERE</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">age</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">25</span>
+
+<span class="err">执行计划：</span>
+
+<span class="mf">1.</span><span class="w"> </span><span class="err">索引扫描</span><span class="o">:</span><span class="w"> </span><span class="n">Person</span><span class="p">.</span><span class="n">age</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">25</span>
+<span class="mf">2.</span><span class="w"> </span><span class="err">扩展</span><span class="n">KNOWS关系</span>
+<span class="mf">3.</span><span class="w"> </span><span class="err">过滤</span><span class="n">Person标签</span>
+<span class="mf">4.</span><span class="w"> </span><span class="err">扩展</span><span class="n">LIKES关系</span>
+<span class="mf">5.</span><span class="w"> </span><span class="err">过滤</span><span class="n">Product标签</span>
+
+<span class="err">优化技术：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="err">选择性估计：先处理选择性高的条件</span>
+<span class="o">-</span><span class="w"> </span><span class="err">关系方向：利用出入度信息</span>
+<span class="o">-</span><span class="w"> </span><span class="err">标签索引：快速定位特定类型节点</span>
+</code></pre></div>
+
+<h3 id="rule-of-thumb_2">Rule of Thumb</h3>
+<ul>
+<li><strong>图密度阈值</strong>：边数/节点数 &gt; 10时考虑使用专门的图数据库</li>
+<li><strong>遍历深度</strong>：超过3跳的查询在关系型数据库中性能急剧下降</li>
+<li><strong>分区大小</strong>：每个分区100万-1000万条边较为合适</li>
+<li><strong>缓存策略</strong>：热点节点（高度节点）优先缓存</li>
+</ul>
+<h2 id="95_1">9.5 时序数据库优化</h2>
+<p>时序数据库（TSDB）如InfluxDB、TimescaleDB、Prometheus专门优化了时间序列数据的存储和查询。物联网、监控系统、金融市场等场景产生的数据具有时间戳、高写入量、查询模式可预测等特点。</p>
+<h3 id="_17">时序数据特点</h3>
+<p>时序数据具有独特的特征，需要专门的优化策略：</p>
+<ol>
+<li><strong>写多读少</strong>：写入查询比通常为9:1或更高</li>
+<li><strong>顺序写入</strong>：新数据时间戳递增，很少更新历史数据</li>
+<li><strong>批量到达</strong>：数据点通常批量产生</li>
+<li><strong>查询模式固定</strong>：主要是时间范围查询和聚合操作</li>
+<li><strong>数据生命周期</strong>：旧数据价值递减，需要降采样或删除</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">典型时序数据结构：</span>
+<span class="err">┌────────────┬────────────┬────────────┬────────┐</span>
+<span class="err">│</span><span class="w"> </span><span class="n">Timestamp</span><span class="w">  </span><span class="err">│</span><span class="w">  </span><span class="n">Metric</span><span class="w">    </span><span class="err">│</span><span class="w">    </span><span class="n">Tags</span><span class="w">    </span><span class="err">│</span><span class="w"> </span><span class="n">Value</span><span class="w">  </span><span class="err">│</span>
+<span class="err">├────────────┼────────────┼────────────┼────────┤</span>
+<span class="err">│</span><span class="mh">2024</span><span class="o">-</span><span class="mh">01</span><span class="o">-</span><span class="mh">15</span><span class="w">  </span><span class="err">│</span><span class="n">cpu</span><span class="p">.</span><span class="n">usage</span><span class="w">   </span><span class="err">│</span><span class="n">host</span><span class="o">=</span><span class="n">srv1</span><span class="w">   </span><span class="err">│</span><span class="w"> </span><span class="mf">78.5</span><span class="w">   </span><span class="err">│</span>
+<span class="err">│</span><span class="mh">10</span><span class="o">:</span><span class="mh">30</span><span class="o">:</span><span class="mh">00</span><span class="w">    </span><span class="err">│</span><span class="w">            </span><span class="err">│</span><span class="n">region</span><span class="o">=</span><span class="n">east</span><span class="w"> </span><span class="err">│</span><span class="w">        </span><span class="err">│</span>
+<span class="err">└────────────┴────────────┴────────────┴────────┘</span>
+</code></pre></div>
+
+<h3 id="_18">存储架构</h3>
+<p><strong>分段存储（Segmented Storage）</strong></p>
+<div class="codehilite"><pre><span></span><code>时间分段：
+├── 2024-01-15/
+│   ├── 00-06/ (活跃段，可写)
+│   ├── 06-12/ (只读段)
+│   └── 12-18/ (只读段)
+├── 2024-01-14/
+│   └── ... (压缩存储)
+└── 2024-01-13/
+    └── ... (降采样)
+
+段内结构：
+┌─────────────────────────────┐
+│    索引文件 (Index)          │
+│  metric → series_id映射      │
+├─────────────────────────────┤
+│    数据文件 (Data)           │
+│  时间戳数组 | 值数组         │
+├─────────────────────────────┤
+│    元数据 (Metadata)         │
+│  统计信息、压缩参数         │
+└─────────────────────────────┘
+</code></pre></div>
+
+<p><strong>列式存储优化</strong></p>
+<div class="codehilite"><pre><span></span><code>行式存储（传统）：
+┌──────┬──────┬──────┬──────┐
+│ t1   │ m1   │ tag1 │ v1   │
+├──────┼──────┼──────┼──────┤
+│ t2   │ m1   │ tag1 │ v2   │
+└──────┴──────┴──────┴──────┘
+
+列式存储（TSDB）：
+时间戳列: [t1, t2, t3, ...]
+值列:     [v1, v2, v3, ...]
+标签索引: tag1 → [series_1, series_2]
+
+优势：
+
+<span class="k">-</span> 同类数据连续，压缩率高
+<span class="k">-</span> 批量聚合操作效率高
+<span class="k">-</span> 可以独立压缩每列
+</code></pre></div>
+
+<h3 id="_19">压缩算法</h3>
+<p>时序数据的规律性使其特别适合压缩：</p>
+<ol>
+<li><strong>Delta编码</strong>
+存储相邻值的差值：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">原始时间戳</span><span class="o">:</span><span class="w"> </span><span class="mi">1705294200</span><span class="o">,</span><span class="w"> </span><span class="mi">1705294260</span><span class="o">,</span><span class="w"> </span><span class="mi">1705294320</span>
+<span class="n">Delta编码</span><span class="o">:</span><span class="w">  </span><span class="mi">1705294200</span><span class="o">,</span><span class="w"> </span><span class="mi">60</span><span class="o">,</span><span class="w"> </span><span class="mi">60</span>
+<span class="err">进一步压缩</span><span class="o">:</span><span class="w"> </span><span class="mi">1705294200</span><span class="o">,</span><span class="w"> </span><span class="o">[</span><span class="mi">60</span><span class="o">]</span><span class="w"> </span><span class="err">×</span><span class="w"> </span><span class="mi">2</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>Gorilla压缩（Facebook）</strong>
+利用浮点数的位模式相似性：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">XOR压缩</span><span class="err">：</span>
+<span class="err">值</span><span class="mi">1</span><span class="p">:</span><span class="w"> </span><span class="mf">12.5</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x41480000</span>
+<span class="err">值</span><span class="mi">2</span><span class="p">:</span><span class="w"> </span><span class="mf">12.6</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x41499999</span>
+<span class="n">XOR</span><span class="p">:</span><span class="w"> </span><span class="mh">0x00019999</span><span class="w"> </span><span class="p">(</span><span class="err">大量前导零</span><span class="p">)</span>
+
+<span class="err">压缩格式：</span>
+<span class="err">┌───┬────────┬─────────┐</span>
+<span class="err">│控制│前导零数│有效位</span><span class="w">   </span><span class="err">│</span>
+<span class="err">│位</span><span class="w">  </span><span class="err">│</span><span class="p">(</span><span class="mi">5</span><span class="w"> </span><span class="n">bits</span><span class="p">)</span><span class="err">│</span><span class="p">(</span><span class="n">variable</span><span class="p">)</span><span class="err">│</span>
+<span class="err">└───┴────────┴─────────┘</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>字典压缩</strong>
+对重复的标签值使用字典：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">原始</span><span class="o">:</span><span class="w"> </span><span class="n">host</span><span class="o">=</span><span class="n">server1</span><span class="o">,</span><span class="w"> </span><span class="n">host</span><span class="o">=</span><span class="n">server1</span><span class="o">,</span><span class="w"> </span><span class="n">host</span><span class="o">=</span><span class="n">server2</span>
+<span class="err">字典</span><span class="o">:</span><span class="w"> </span><span class="o">{</span><span class="mi">0</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;server1&quot;</span><span class="o">,</span><span class="w"> </span><span class="mi">1</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;server2&quot;</span><span class="o">}</span>
+<span class="err">编码</span><span class="o">:</span><span class="w"> </span><span class="n">host</span><span class="o">=</span><span class="mi">0</span><span class="o">,</span><span class="w"> </span><span class="n">host</span><span class="o">=</span><span class="mi">0</span><span class="o">,</span><span class="w"> </span><span class="n">host</span><span class="o">=</span><span class="mi">1</span>
+</code></pre></div>
+
+<h3 id="_20">降采样与聚合</h3>
+<p><strong>降采样策略</strong></p>
+<div class="codehilite"><pre><span></span><code>原始数据（1秒精度）：
+10:00:00 → 100
+10:00:01 → 102
+10:00:02 → 98
+10:00:03 → 101
+...
+
+1分钟聚合：
+10:00:00 → avg:100.25, min:98, max:102, count:60
+
+1小时聚合：
+10:00:00 → avg:99.8, min:85, max:115, p95:110
+
+保留策略：
+
+- 原始数据：保留7天
+- 1分钟聚合：保留30天
+- 1小时聚合：保留1年
+</code></pre></div>
+
+<p><strong>连续聚合（Continuous Aggregation）</strong></p>
+<div class="codehilite"><pre><span></span><code>实时聚合管道：
+         原始数据流
+              │
+      ┌───────┴───────┐
+      ▼               ▼
+   实时表          聚合任务
+  (最近数据)          │
+      │               ▼
+      │          物化视图
+      │         (历史聚合)
+      └───────┬───────┘
+              ▼
+          查询合并
+</code></pre></div>
+
+<h3 id="_21">索引优化</h3>
+<p><strong>倒排索引（Inverted Index）</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="nx">Series索引</span><span class="err">：</span>
+<span class="nx">metric_name</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">tags</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="nx">series_id</span>
+
+<span class="nx">倒排索引</span><span class="err">：</span>
+<span class="nx">tag_key</span><span class="p">=</span><span class="nx">tag_value</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="p">[</span><span class="nx">series_id1</span><span class="p">,</span><span class="w"> </span><span class="nx">series_id2</span><span class="p">,</span><span class="w"> </span><span class="o">...</span><span class="p">]</span>
+
+<span class="nx">示例</span><span class="err">：</span>
+<span class="nx">region</span><span class="p">=</span><span class="nx">east</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">]</span>
+<span class="k">type</span><span class="p">=</span><span class="nx">cpu</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">]</span>
+
+<span class="nx">查询</span><span class="w"> </span><span class="nx">region</span><span class="p">=</span><span class="nx">east</span><span class="w"> </span><span class="nx">AND</span><span class="w"> </span><span class="k">type</span><span class="p">=</span><span class="nx">cpu</span><span class="err">：</span>
+<span class="nx">result</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">]</span><span class="w"> </span><span class="err">∩</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">]</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">]</span>
+</code></pre></div>
+
+<p><strong>时间索引</strong></p>
+<div class="codehilite"><pre><span></span><code>分层时间索引：
+年 → 月 → 日 → 小时 → 分片
+
+稀疏索引（每N个点一个索引项）：
+┌──────────┬─────────┐
+│Timestamp │ Offset  │
+├──────────┼─────────┤
+│10:00:00  │ 0       │
+│10:01:00  │ 1024    │
+│10:02:00  │ 2048    │
+└──────────┴─────────┘
+</code></pre></div>
+
+<h3 id="_22">查询优化</h3>
+<p><strong>向下采样查询（Downsampling Query）</strong></p>
+<div class="codehilite"><pre><span></span><code>查询：<span class="mi">1</span>年的<span class="nv">CPU</span>使用率趋势
+
+优化路径：
+<span class="k">if</span><span class="w"> </span>时间范围<span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">30</span>天:
+<span class="w">    </span>使用<span class="mi">1</span>小时聚合表
+<span class="nv">elif</span><span class="w"> </span>时间范围<span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">7</span>天:
+<span class="w">    </span>使用<span class="mi">1</span>分钟聚合表
+<span class="k">else</span>:
+<span class="w">    </span>使用原始数据
+
+自动选择合适粒度，平衡精度和性能
+</code></pre></div>
+
+<p><strong>时间范围分区裁剪</strong></p>
+<div class="codehilite"><pre><span></span><code>查询：WHERE time &gt;= &#39;2024-01-10&#39; AND time &lt;= &#39;2024-01-15&#39;
+
+分区裁剪：
+├── 2024-01-08/ [跳过]
+├── 2024-01-09/ [跳过]
+├── 2024-01-10/ [扫描]
+├── 2024-01-11/ [扫描]
+...
+├── 2024-01-15/ [扫描]
+├── 2024-01-16/ [跳过]
+</code></pre></div>
+
+<h3 id="_23">高可用与扩展</h3>
+<p><strong>复制策略</strong></p>
+<div class="codehilite"><pre><span></span><code>写入路径（多副本）：
+      Writer
+         │
+    ┌────┴────┐
+    ▼         ▼
+  Node1     Node2
+  (主)      (从)
+    │         │
+    └────┬────┘
+         ▼
+    一致性检查
+</code></pre></div>
+
+<p><strong>分片策略</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="mf">1.</span><span class="w"> </span><span class="n">基于度量名分片</span><span class="err">：</span>
+<span class="w">   </span><span class="n">cpu</span><span class="mf">.</span><span class="o">*</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">Shard1</span>
+<span class="w">   </span><span class="n">memory</span><span class="mf">.</span><span class="o">*</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">Shard2</span>
+<span class="w">   </span><span class="n">disk</span><span class="mf">.</span><span class="o">*</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">Shard3</span>
+
+<span class="mf">2.</span><span class="w"> </span><span class="n">基于时间分片</span><span class="err">：</span>
+<span class="w">   </span><span class="err">[</span><span class="mf">00</span><span class="p">:</span><span class="mf">00</span><span class="o">-</span><span class="mf">08</span><span class="p">:</span><span class="mf">00</span><span class="p">)</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">Shard1</span>
+<span class="w">   </span><span class="err">[</span><span class="mf">08</span><span class="p">:</span><span class="mf">00</span><span class="o">-</span><span class="mf">16</span><span class="p">:</span><span class="mf">00</span><span class="p">)</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">Shard2</span>
+<span class="w">   </span><span class="err">[</span><span class="mf">16</span><span class="p">:</span><span class="mf">00</span><span class="o">-</span><span class="mf">24</span><span class="p">:</span><span class="mf">00</span><span class="p">)</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">Shard3</span>
+
+<span class="mf">3.</span><span class="w"> </span><span class="n">基于标签哈希分片</span><span class="err">：</span>
+<span class="w">   </span><span class="n">hash</span><span class="p">(</span><span class="n">tags</span><span class="p">)</span><span class="w"> </span><span class="err">%</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">ShardID</span>
+</code></pre></div>
+
+<h3 id="rule-of-thumb_3">Rule of Thumb</h3>
+<ul>
+<li><strong>批量大小</strong>：批量写入1000-5000个数据点最优</li>
+<li><strong>分片时长</strong>：活跃分片2-6小时，便于管理和压缩</li>
+<li><strong>压缩率</strong>：Gorilla压缩通常达到10:1到20:1</li>
+<li><strong>降采样间隔</strong>：按10倍递增（1秒→10秒→1分钟→10分钟）</li>
+<li><strong>索引内存</strong>：预留10-20%内存给倒排索引</li>
+</ul>
+<h2 id="96_1">9.6 多模型数据库</h2>
+<p>多模型数据库如ArangoDB、CosmosDB、OrientDB支持在单一系统中使用多种数据模型。这种设计避免了多种专用数据库带来的运维复杂性和数据一致性问题。</p>
+<h3 id="_24">统一数据模型</h3>
+<p>多模型数据库的核心是找到不同数据模型的共同抽象：</p>
+<p><strong>通用数据表示</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="nx">基础元素</span><span class="err">：</span>
+<span class="err">┌─────────────────────────────────┐</span>
+<span class="err">│</span><span class="w">         </span><span class="nx">Entity</span><span class="o">/</span><span class="nx">Document</span><span class="w">         </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="err">┌────────────────────────┐</span><span class="w">     </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="err">│</span><span class="w"> </span><span class="nx">_id</span><span class="p">:</span><span class="w"> </span><span class="nx">unique_identifier</span><span class="w"> </span><span class="err">│</span><span class="w">     </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="err">│</span><span class="w"> </span><span class="nx">_type</span><span class="p">:</span><span class="w"> </span><span class="nx">model_type</span><span class="w">      </span><span class="err">│</span><span class="w">     </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="err">│</span><span class="w"> </span><span class="nx">properties</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="o">...</span><span class="p">}</span><span class="w">      </span><span class="err">│</span><span class="w">     </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="err">│</span><span class="w"> </span><span class="nx">edges</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="o">...</span><span class="p">]</span><span class="w">          </span><span class="err">│</span><span class="w">     </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="err">└────────────────────────┘</span><span class="w">     </span><span class="err">│</span>
+<span class="err">└─────────────────────────────────┘</span>
+
+<span class="nx">模型映射</span><span class="err">：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="nx">文档模型</span><span class="p">:</span><span class="w"> </span><span class="nx">Entity</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">Document</span>
+<span class="o">-</span><span class="w"> </span><span class="nx">图模型</span><span class="p">:</span><span class="w"> </span><span class="nx">Entity</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">Vertex</span><span class="p">,</span><span class="w"> </span><span class="nx">Edge</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">Relationship</span>
+<span class="o">-</span><span class="w"> </span><span class="nx">键值模型</span><span class="p">:</span><span class="w"> </span><span class="nx">Entity</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">{</span><span class="nx">_id</span><span class="p">:</span><span class="w"> </span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">:</span><span class="w"> </span><span class="o">...</span><span class="p">}</span>
+<span class="o">-</span><span class="w"> </span><span class="nx">关系模型</span><span class="p">:</span><span class="w"> </span><span class="nx">Entity</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">Row</span><span class="p">,</span><span class="w"> </span><span class="nx">Collection</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">Table</span>
+</code></pre></div>
+
+<p><strong>多模型视图</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="nx">同一数据的不同视图</span><span class="err">：</span>
+<span class="nx">原始数据</span><span class="err">：</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="s">&quot;_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;user_123&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="s">&quot;_type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;vertex&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="s">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;张三&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="s">&quot;age&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">28</span><span class="p">,</span>
+<span class="w">  </span><span class="s">&quot;_edges&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="s">&quot;_to&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;user_456&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;friend&quot;</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="s">&quot;_to&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;product_789&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;purchased&quot;</span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+
+<span class="nx">文档视图</span><span class="err">：</span><span class="nx">普通JSON文档</span>
+<span class="nx">图视图</span><span class="err">：</span><span class="nx">顶点with边关系</span>
+<span class="nx">关系视图</span><span class="err">：</span><span class="nx">User表的一行</span>
+</code></pre></div>
+
+<h3 id="_25">查询语言设计</h3>
+<p>多模型数据库需要统一的查询语言支持不同模型：</p>
+<p><strong>AQL (ArangoDB Query Language)示例</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 文档查询</span>
+<span class="nx">FOR</span><span class="w"> </span><span class="nx">doc</span><span class="w"> </span><span class="nx">IN</span><span class="w"> </span><span class="nx">users</span>
+<span class="w">  </span><span class="nx">FILTER</span><span class="w"> </span><span class="nx">doc</span><span class="p">.</span><span class="nx">age</span><span class="w"> </span><span class="p">&gt;</span><span class="w"> </span><span class="mi">25</span>
+<span class="w">  </span><span class="nx">RETURN</span><span class="w"> </span><span class="nx">doc</span>
+
+<span class="c1">// 图遍历</span>
+<span class="nx">FOR</span><span class="w"> </span><span class="nx">v</span><span class="p">,</span><span class="w"> </span><span class="nx">e</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="nx">IN</span><span class="w"> </span><span class="mi">1</span><span class="p">.</span><span class="m m-Double">.3</span><span class="w"> </span><span class="nx">OUTBOUND</span><span class="w"> </span><span class="err">&#39;</span><span class="nx">users</span><span class="o">/</span><span class="mi">123</span><span class="err">&#39;</span><span class="w"> </span><span class="nx">friends</span>
+<span class="w">  </span><span class="nx">RETURN</span><span class="w"> </span><span class="nx">p</span>
+
+<span class="c1">// 连接查询</span>
+<span class="nx">FOR</span><span class="w"> </span><span class="nx">u</span><span class="w"> </span><span class="nx">IN</span><span class="w"> </span><span class="nx">users</span>
+<span class="w">  </span><span class="nx">FOR</span><span class="w"> </span><span class="nx">o</span><span class="w"> </span><span class="nx">IN</span><span class="w"> </span><span class="nx">orders</span>
+<span class="w">    </span><span class="nx">FILTER</span><span class="w"> </span><span class="nx">u</span><span class="p">.</span><span class="nx">_id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nx">o</span><span class="p">.</span><span class="nx">user_id</span>
+<span class="w">    </span><span class="nx">RETURN</span><span class="w"> </span><span class="p">{</span><span class="nx">user</span><span class="p">:</span><span class="w"> </span><span class="nx">u</span><span class="p">.</span><span class="nx">name</span><span class="p">,</span><span class="w"> </span><span class="nx">order</span><span class="p">:</span><span class="w"> </span><span class="nx">o</span><span class="p">.</span><span class="nx">total</span><span class="p">}</span>
+
+<span class="c1">// 聚合查询</span>
+<span class="nx">FOR</span><span class="w"> </span><span class="nx">u</span><span class="w"> </span><span class="nx">IN</span><span class="w"> </span><span class="nx">users</span>
+<span class="w">  </span><span class="nx">COLLECT</span><span class="w"> </span><span class="nx">city</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">u</span><span class="p">.</span><span class="nx">address</span><span class="p">.</span><span class="nx">city</span><span class="w"> </span><span class="nx">INTO</span><span class="w"> </span><span class="nx">groups</span>
+<span class="w">  </span><span class="nx">RETURN</span><span class="w"> </span><span class="p">{</span><span class="nx">city</span><span class="p">:</span><span class="w"> </span><span class="nx">city</span><span class="p">,</span><span class="w"> </span><span class="nx">count</span><span class="p">:</span><span class="w"> </span><span class="nx">LENGTH</span><span class="p">(</span><span class="nx">groups</span><span class="p">)}</span>
+</code></pre></div>
+
+<p><strong>查询优化器架构</strong></p>
+<div class="codehilite"><pre><span></span><code>查询解析流程：
+    查询字符串
+         │
+    ┌────▼────┐
+    │  Parser │
+    └────┬────┘
+         │ AST
+    ┌────▼────┐
+    │Optimizer│
+    └────┬────┘
+         │
+    ┌────▼─────────────┐
+    │  Model Detector  │
+    └──┬──────┬────┬──┘
+       │      │    │
+   文档计划 图计划 关系计划
+       │      │    │
+       └──┬───┴────┘
+          │
+    ┌─────▼─────┐
+    │  Executor │
+    └───────────┘
+</code></pre></div>
+
+<h3 id="_26">存储引擎架构</h3>
+<p><strong>分层存储设计</strong></p>
+<div class="codehilite"><pre><span></span><code>逻辑层：
+┌──────────────────────────────┐
+│    统一API接口               │
+├──────┬──────┬──────┬────────┤
+│ Doc  │Graph │ KV   │ Column │
+│ API  │ API  │ API  │  API   │
+└──────┴──────┴──────┴────────┘
+           │
+存储层：
+┌──────────────────────────────┐
+│    通用存储引擎              │
+├──────────────────────────────┤
+│  文档存储 │ 图索引 │ 列存储  │
+├──────────────────────────────┤
+│      LSM-Tree / B-Tree       │
+└──────────────────────────────┘
+</code></pre></div>
+
+<p><strong>索引管理</strong></p>
+<div class="codehilite"><pre><span></span><code>多类型索引：
+┌─────────────────────────────┐
+│     索引管理器              │
+├─────────────────────────────┤
+│ • Hash索引 (键值查询)        │
+│ • B-Tree索引 (范围查询)      │
+│ • 全文索引 (文本搜索)        │
+│ • 地理索引 (空间查询)        │
+│ • 图索引 (关系遍历)          │
+└─────────────────────────────┘
+
+索引选择策略：
+
+- 基于查询模式自动推荐索引
+- 支持跨模型的复合索引
+- 索引维护成本评估
+</code></pre></div>
+
+<h3 id="_27">事务处理</h3>
+<p>多模型数据库的事务需要跨越不同数据模型：</p>
+<p><strong>ACID保证</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="err">事务示例（跨模型）：</span>
+<span class="kr">BEGIN</span> <span class="n">TRANSACTION</span>
+  <span class="o">//</span> <span class="err">文档操作</span>
+  <span class="n">INSERT</span> <span class="n">INTO</span> <span class="n">users</span> <span class="n">VALUES</span> <span class="p">{...}</span>
+
+  <span class="o">//</span> <span class="err">图操作</span>
+  <span class="n">CREATE</span> <span class="n">EDGE</span> <span class="n">friend</span> <span class="n">FROM</span> <span class="n">users</span><span class="o">/</span><span class="mi">123</span> <span class="kr">TO</span> <span class="n">users</span><span class="o">/</span><span class="mi">456</span>
+
+  <span class="o">//</span> <span class="err">键值操作</span>
+  <span class="kt">SET</span> <span class="n">cache</span><span class="p">:</span><span class="n">user</span><span class="p">:</span><span class="mi">123</span> <span class="o">=</span> <span class="p">{...}</span>
+
+<span class="n">COMMIT</span>
+
+<span class="err">事务日志：</span>
+<span class="err">┌──────────────────────────────┐</span>
+<span class="err">│</span> <span class="n">TxID</span><span class="p">:</span> <span class="mi">1001</span>                   <span class="err">│</span>
+<span class="err">│</span> <span class="n">Operations</span><span class="p">:</span>                  <span class="err">│</span>
+<span class="err">│</span>  <span class="mi">1</span><span class="p">.</span> <span class="n">DOC_INSERT</span> <span class="n">users</span><span class="o">/</span><span class="mi">789</span>     <span class="err">│</span>
+<span class="err">│</span>  <span class="mi">2</span><span class="p">.</span> <span class="n">EDGE_CREATE</span> <span class="n">friend</span><span class="o">/</span><span class="mi">101</span>   <span class="err">│</span>
+<span class="err">│</span>  <span class="mi">3</span><span class="p">.</span> <span class="n">KV_SET</span> <span class="n">cache</span><span class="p">:</span><span class="n">user</span><span class="p">:</span><span class="mi">123</span>    <span class="err">│</span>
+<span class="err">│</span> <span class="n">Status</span><span class="p">:</span> <span class="n">COMMITTED</span>            <span class="err">│</span>
+<span class="err">└──────────────────────────────┘</span>
+</code></pre></div>
+
+<p><strong>隔离级别实现</strong></p>
+<div class="codehilite"><pre><span></span><code>MVCC实现多版本：
+Document版本链：
+v1 (t=100) → v2 (t=200) → v3 (t=300)
+     ↑            ↑            ↑
+   Tx_A读      Tx_B读      当前版本
+
+不同模型的版本管理：
+
+<span class="k">-</span> 文档：完整文档版本
+<span class="k">-</span> 图：节点/边属性版本
+<span class="k">-</span> 键值：值版本
+</code></pre></div>
+
+<h3 id="_28">性能优化</h3>
+<p><strong>查询路由</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="err">智能路由决策：</span>
+<span class="err">查询分析</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="err">模型识别</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="err">最优执行路径</span>
+
+<span class="err">示例：</span>
+<span class="c1">// 查询：找出张三的所有朋友购买的产品</span>
+<span class="err">分析结果：</span>
+
+<span class="mf">1.</span><span class="w"> </span><span class="err">文档查询找到张三</span><span class="w"> </span><span class="p">(</span><span class="err">文档模型</span><span class="p">)</span>
+<span class="mf">2.</span><span class="w"> </span><span class="err">图遍历找朋友</span><span class="w"> </span><span class="p">(</span><span class="err">图模型</span><span class="p">)</span>
+<span class="mf">3.</span><span class="w"> </span><span class="err">连接查询找产品</span><span class="w"> </span><span class="p">(</span><span class="err">关系模型</span><span class="p">)</span>
+
+<span class="err">执行计划：</span>
+<span class="err">┌─────────┐</span><span class="w">     </span><span class="err">┌─────────┐</span><span class="w">     </span><span class="err">┌─────────┐</span>
+<span class="err">│</span><span class="n">Doc</span><span class="w"> </span><span class="n">Query</span><span class="err">│</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">│</span><span class="nf">Graph</span><span class="w"> </span><span class="n">BFS</span><span class="err">│</span><span class="w"> </span><span class="o">--&gt;</span><span class="w"> </span><span class="err">│</span><span class="nf">Join</span><span class="w"> </span><span class="n">Op</span><span class="w">  </span><span class="err">│</span>
+<span class="err">└─────────┘</span><span class="w">     </span><span class="err">└─────────┘</span><span class="w">     </span><span class="err">└─────────┘</span>
+</code></pre></div>
+
+<p><strong>缓存策略</strong></p>
+<div class="codehilite"><pre><span></span><code>多级缓存：
+┌─────────────────────────────┐
+│   查询结果缓存              │
+├─────────────────────────────┤
+│   模型特定缓存              │
+│ • 文档缓存                  │
+│ • 图遍历缓存                │
+│ • 聚合结果缓存              │
+├─────────────────────────────┤
+│   页面缓存（Buffer Pool）    │
+└─────────────────────────────┘
+
+缓存失效策略：
+
+- 基于TTL的过期
+- 基于LRU的淘汰
+- 事务提交时的主动失效
+</code></pre></div>
+
+<h3 id="_29">使用场景与权衡</h3>
+<p><strong>适用场景</strong></p>
+<ol>
+<li><strong>微服务架构</strong>：单一数据库支持多种服务的不同数据需求</li>
+<li><strong>复杂应用</strong>：同时需要文档灵活性、图关系和事务保证</li>
+<li><strong>数据湖</strong>：统一存储和查询异构数据</li>
+<li><strong>原型开发</strong>：快速迭代，数据模型可能变化</li>
+</ol>
+<p><strong>性能权衡</strong></p>
+<div class="codehilite"><pre><span></span><code>专用数据库 vs 多模型数据库：
+
+性能对比：
+┌──────────────┬─────────┬──────────┐
+│   操作类型    │ 专用DB  │ 多模型DB │
+├──────────────┼─────────┼──────────┤
+│ 简单KV查询   │  ★★★★★  │  ★★★★    │
+│ 复杂图遍历   │  ★★★★★  │  ★★★★    │
+│ 时序聚合     │  ★★★★★  │  ★★★      │
+│ 跨模型查询   │  ★★     │  ★★★★★   │
+│ 运维复杂度   │  ★★     │  ★★★★★   │
+└──────────────┴─────────┴──────────┘
+</code></pre></div>
+
+<h3 id="rule-of-thumb_4">Rule of Thumb</h3>
+<ul>
+<li><strong>模型选择</strong>：如果80%查询可用单一模型，考虑专用数据库</li>
+<li><strong>数据量阈值</strong>：TB级以上数据考虑专用数据库的性能优势</li>
+<li><strong>查询复杂度</strong>：跨模型查询超过20%时，多模型数据库有优势</li>
+<li><strong>团队规模</strong>：小团队倾向多模型数据库降低运维成本</li>
+</ul>
+<h2 id="97_1">9.7 本章小结</h2>
+<p>NoSQL数据库的出现并非要取代关系型数据库，而是为特定场景提供更优化的解决方案。本章深入探讨了五种主要的NoSQL数据库类型及其设计原理：</p>
+<h3 id="_30">核心概念回顾</h3>
+<ol>
+<li>
+<p><strong>文档存储</strong>
+   - 灵活的模式，适合半结构化数据
+   - 嵌套文档提供自然的数据组织
+   - 原子性边界在文档级别
+   - 关键技术：BSON编码、多键索引、分片键设计</p>
+</li>
+<li>
+<p><strong>列族存储</strong>
+   - LSM树结构优化写入性能
+   - 稀疏数据的高效存储
+   - Compaction策略平衡读写性能
+   - 关键技术：SSTable、Bloom Filter、压缩算法</p>
+</li>
+<li>
+<p><strong>图数据库</strong>
+   - 关系是一等公民
+   - 索引邻接列表实现O(1)遍历
+   - 专门的图算法优化
+   - 关键技术：图分区、Pregel模型、社区检测</p>
+</li>
+<li>
+<p><strong>时序数据库</strong>
+   - 针对时间序列数据的专门优化
+   - 自动降采样和数据保留
+   - 高压缩率的存储格式
+   - 关键技术：Gorilla压缩、连续聚合、分段存储</p>
+</li>
+<li>
+<p><strong>多模型数据库</strong>
+   - 单一系统支持多种数据模型
+   - 降低运维复杂度
+   - 跨模型事务支持
+   - 关键技术：统一查询语言、模型映射、智能路由</p>
+</li>
+</ol>
+<h3 id="_31">关键公式与算法</h3>
+<ol>
+<li>
+<p><strong>Bloom Filter假阳性率</strong>：
+   $$p ≈ (1 - e^{-kn/m})^k$$
+其中 $m$ 是位数组大小，$n$ 是元素数量，$k$ 是哈希函数个数</p>
+</li>
+<li>
+<p><strong>LSM树写入放大</strong>：
+$$WA = \frac{层数 × 放大因子}{2}$$
+典型值：10层 × 10倍 / 2 = 50倍</p>
+</li>
+<li>
+<p><strong>图遍历复杂度</strong>：
+   - BFS/DFS：$O(V + E)$
+   - Dijkstra：$O((V + E) \log V)$
+   - Floyd-Warshall：$O(V^3)$</p>
+</li>
+<li>
+<p><strong>时序数据压缩率</strong>：
+$$压缩率 = \frac{原始大小}{压缩后大小}$$
+   Gorilla通常达到10-20倍</p>
+</li>
+</ol>
+<h3 id="_32">设计决策树</h3>
+<div class="codehilite"><pre><span></span><code>选择NoSQL数据库的决策流程：
+
+数据特征分析
+     │
+     ├─ 数据是否有固定模式？
+     │   ├─ 否 → 文档数据库
+     │   └─ 是 ↓
+     │
+     ├─ 关系是否是核心？
+     │   ├─ 是 → 图数据库
+     │   └─ 否 ↓
+     │
+     ├─ 是否时间序列数据？
+     │   ├─ 是 → 时序数据库
+     │   └─ 否 ↓
+     │
+     ├─ 是否需要极高写入吞吐？
+     │   ├─ 是 → 列族存储
+     │   └─ 否 ↓
+     │
+     └─ 是否需要多种访问模式？
+         ├─ 是 → 多模型数据库
+         └─ 否 → 关系型数据库
+</code></pre></div>
+
+<h2 id="98_1">9.8 常见陷阱与错误</h2>
+<h3 id="_33">文档数据库陷阱</h3>
+<ol>
+<li>
+<p><strong>文档过大</strong>
+   - 错误：将所有相关数据嵌入单个文档
+   - 后果：超过16MB限制，更新效率低
+   - 正确：合理划分文档边界，使用引用</p>
+</li>
+<li>
+<p><strong>N+1查询问题</strong>
+   - 错误：循环查询引用的文档
+   - 后果：大量网络往返，性能差
+   - 正确：使用聚合管道或批量查询</p>
+</li>
+<li>
+<p><strong>索引滥用</strong>
+   - 错误：为每个字段创建索引
+   - 后果：写入性能下降，存储膨胀
+   - 正确：基于查询模式选择性创建索引</p>
+</li>
+</ol>
+<h3 id="_34">列族存储陷阱</h3>
+<ol>
+<li>
+<p><strong>热点Key</strong>
+   - 错误：使用递增ID或时间戳作为行键前缀
+   - 后果：写入集中到单个Region
+   - 正确：使用哈希或反转时间戳分散写入</p>
+</li>
+<li>
+<p><strong>Compaction风暴</strong>
+   - 错误：大量SSTable同时需要Compaction
+   - 后果：I/O饱和，查询延迟激增
+   - 正确：合理配置Compaction策略和阈值</p>
+</li>
+<li>
+<p><strong>过长的列族名</strong>
+   - 错误：使用描述性长名称
+   - 后果：每个单元格都存储完整名称，空间浪费
+   - 正确：使用短名称，文档中说明含义</p>
+</li>
+</ol>
+<h3 id="_35">图数据库陷阱</h3>
+<ol>
+<li>
+<p><strong>超级节点</strong>
+   - 错误：允许节点有数百万条边
+   - 后果：遍历性能急剧下降
+   - 正确：使用虚拟节点或扇出限制</p>
+</li>
+<li>
+<p><strong>深度遍历</strong>
+   - 错误：无限制的递归遍历
+   - 后果：内存溢出或超时
+   - 正确：设置最大深度，使用迭代深化</p>
+</li>
+<li>
+<p><strong>全图扫描</strong>
+   - 错误：不使用索引的模式匹配
+   - 后果：需要扫描所有节点
+   - 正确：创建标签和属性索引</p>
+</li>
+</ol>
+<h3 id="_36">时序数据库陷阱</h3>
+<ol>
+<li>
+<p><strong>基数爆炸</strong>
+   - 错误：使用高基数标签（如UUID）
+   - 后果：索引膨胀，查询变慢
+   - 正确：限制标签基数，使用字段存储高基数值</p>
+</li>
+<li>
+<p><strong>乱序写入</strong>
+   - 错误：大量历史数据补写
+   - 后果：破坏顺序写入优化
+   - 正确：批量排序后写入，使用专门的补数工具</p>
+</li>
+<li>
+<p><strong>过度聚合</strong>
+   - 错误：保存过多聚合维度
+   - 后果：存储爆炸，维护成本高
+   - 正确：只预聚合常用维度，其他实时计算</p>
+</li>
+</ol>
+<h3 id="_37">多模型数据库陷阱</h3>
+<ol>
+<li>
+<p><strong>模型混用</strong>
+   - 错误：在单个查询中混合多种模型
+   - 后果：优化器无法生成高效计划
+   - 正确：分阶段查询，每阶段使用单一模型</p>
+</li>
+<li>
+<p><strong>事务范围过大</strong>
+   - 错误：跨模型的大事务
+   - 后果：锁争用严重，吞吐量下降
+   - 正确：缩小事务范围，考虑最终一致性</p>
+</li>
+<li>
+<p><strong>性能期望不当</strong>
+   - 错误：期望达到专用数据库的性能
+   - 后果：性能不满足需求
+   - 正确：理解权衡，合理设置期望</p>
+</li>
+</ol>
+<h2 id="99_1">9.9 练习题</h2>
+<h3 id="_38">基础题</h3>
+<p><strong>练习9.1：文档模型设计</strong>
+设计一个电商平台的用户和订单数据模型。考虑以下需求：</p>
+<ul>
+<li>用户有基本信息、多个收货地址、购物车</li>
+<li>订单包含商品列表、收货信息、支付状态</li>
+<li>需要查询用户的历史订单</li>
+<li>需要统计商品销量</li>
+</ul>
+<p><em>Hint</em>：考虑嵌入vs引用的权衡，原子性边界在哪里？</p>
+<details>
+<summary>参考答案</summary>
+<p>用户文档：</p>
+<div class="codehilite"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;user_123&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;username&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;zhangsan&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;email&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;zhang@example.com&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;addresses&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;addr_1&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;home&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;street&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;中关村大街1号&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;city&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;北京&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;default&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;cart&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">&quot;product_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;prod_456&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;updated_at&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2024-01-15T10:00:00Z&quot;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>订单文档（独立集合）：</p>
+<div class="codehilite"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;order_789&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;user_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;user_123&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;order_date&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2024-01-15T14:30:00Z&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;items&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;product_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;prod_456&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;product_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;商品名称&quot;</span><span class="p">,</span><span class="w">  </span><span class="c1">// 冗余存储</span>
+<span class="w">      </span><span class="nt">&quot;price&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">99.99</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">&quot;shipping_address&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// 订单时地址快照，不引用</span>
+<span class="w">    </span><span class="nt">&quot;street&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;中关村大街1号&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;city&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;北京&quot;</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;delivered&quot;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>设计理由：</p>
+<ul>
+<li>地址嵌入用户文档：经常一起访问</li>
+<li>购物车嵌入：需要原子更新</li>
+<li>订单独立文档：独立生命周期，避免用户文档过大</li>
+<li>订单中冗余商品名称和地址：保持历史快照</li>
+</ul>
+</details>
+<p><strong>练习9.2：LSM树Compaction计算</strong>
+一个列族存储系统使用Leveled Compaction，每层大小比例为10:1。如果：</p>
+<ul>
+<li>Level 0有10个10MB的SSTable</li>
+<li>Level 1最大容量1GB</li>
+<li>Level 2最大容量10GB</li>
+</ul>
+<p>计算完成一次从Level 0到Level 1的compaction后，最坏情况下的写入放大。</p>
+<p><em>Hint</em>：考虑Level 1可能已经接近满容量。</p>
+<details>
+<summary>参考答案</summary>
+<p>计算过程：</p>
+<ol>
+<li>Level 0总大小：10 × 10MB = 100MB</li>
+<li>Level 1当前假设接近满：约1GB</li>
+<li>Compaction需要读取：100MB (L0) + 重叠部分L1数据（最坏1GB）</li>
+<li>Compaction后写回L1：约1.1GB</li>
+<li>可能触发L1到L2的连锁compaction</li>
+</ol>
+<p>写入放大计算：</p>
+<ul>
+<li>原始写入：100MB</li>
+<li>L0→L1 compaction写入：1.1GB</li>
+<li>可能的L1→L2 compaction：最坏10GB</li>
+<li>总写入放大 = (100MB + 1.1GB + 10GB) / 100MB ≈ 112倍</li>
+</ul>
+<p>这是最坏情况，实际通常为10-30倍。</p>
+</details>
+<p><strong>练习9.3：图遍历复杂度</strong>
+在一个社交网络图中，平均每个用户有150个朋友。如果要找出某用户的三度人脉（朋友的朋友的朋友），最坏情况下需要访问多少个节点？如何优化？</p>
+<p><em>Hint</em>：考虑重复访问和双向搜索。</p>
+<details>
+<summary>参考答案</summary>
+<p>最坏情况分析：</p>
+<ul>
+<li>一度：150个节点</li>
+<li>二度：150 × 150 = 22,500个节点</li>
+<li>三度：150 × 150 × 150 = 3,375,000个节点</li>
+<li>总计：约340万个节点</li>
+</ul>
+<p>优化策略：</p>
+<ol>
+<li><strong>去重</strong>：使用visited集合，避免重复访问</li>
+<li><strong>双向BFS</strong>：从起点和终点同时搜索
+   - 每端只需遍历1.5度
+   - 节点数：2 × (150 + 150²) ≈ 45,000</li>
+<li><strong>采样</strong>：随机采样部分朋友关系</li>
+<li><strong>预计算</strong>：缓存常见路径</li>
+<li><strong>并行化</strong>：分布式图计算框架</li>
+</ol>
+</details>
+<h3 id="_39">挑战题</h3>
+<p><strong>练习9.4：时序数据压缩设计</strong>
+设计一个针对物联网传感器数据的压缩方案。数据特点：</p>
+<ul>
+<li>温度传感器每秒上报一次，精度0.1度</li>
+<li>正常情况温度变化缓慢（每秒变化&lt;0.5度）</li>
+<li>偶尔有异常跳变（设备重启等）
+要求压缩率&gt;10:1，且支持快速解压特定时间范围。</li>
+</ul>
+<p><em>Hint</em>：结合多种压缩技术，考虑分段存储。</p>
+<details>
+<summary>参考答案</summary>
+<p>压缩方案设计：</p>
+<ol>
+<li>
+<p><strong>分段存储</strong>（1小时一个段）
+   - 便于并行压缩/解压
+   - 支持快速定位时间范围</p>
+</li>
+<li>
+<p><strong>Delta-of-Delta编码</strong></p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">原始</span><span class="o">:</span><span class="w"> </span><span class="mf">25.1</span><span class="o">,</span><span class="w"> </span><span class="mf">25.2</span><span class="o">,</span><span class="w"> </span><span class="mf">25.2</span><span class="o">,</span><span class="w"> </span><span class="mf">25.3</span><span class="o">,</span><span class="w"> </span><span class="mf">25.4</span>
+<span class="err">一次</span><span class="n">Delta</span><span class="o">:</span><span class="w"> </span><span class="mf">25.1</span><span class="o">,</span><span class="w"> </span><span class="o">+</span><span class="mf">0.1</span><span class="o">,</span><span class="w"> </span><span class="mi">0</span><span class="o">,</span><span class="w"> </span><span class="o">+</span><span class="mf">0.1</span><span class="o">,</span><span class="w"> </span><span class="o">+</span><span class="mf">0.1</span>
+<span class="err">二次</span><span class="n">Delta</span><span class="o">:</span><span class="w"> </span><span class="mf">25.1</span><span class="o">,</span><span class="w"> </span><span class="o">+</span><span class="mf">0.1</span><span class="o">,</span><span class="w"> </span><span class="o">-</span><span class="mf">0.1</span><span class="o">,</span><span class="w"> </span><span class="o">+</span><span class="mf">0.1</span><span class="o">,</span><span class="w"> </span><span class="mi">0</span>
+</code></pre></div>
+
+<ol start="3">
+<li>
+<p><strong>变长编码</strong>
+   - 小Delta值（-0.5到+0.5）：1字节
+   - 中等Delta（-5到+5）：2字节
+   - 异常值：4字节+标记</p>
+</li>
+<li>
+<p><strong>游程编码</strong>
+   - 连续相同Delta值压缩
+   - 如室温稳定时期</p>
+</li>
+<li>
+<p><strong>位打包</strong>
+   - 0.1度精度 = 需要1位小数
+   - 打包多个值到一个字节</p>
+</li>
+</ol>
+<p>压缩率估算：</p>
+<ul>
+<li>原始：4字节/值 × 3600值/小时 = 14.4KB</li>
+<li>压缩后：~1KB（头部） + ~0.3字节/值 × 3600 = 2KB</li>
+<li>压缩率：14.4/2 = 7.2倍</li>
+<li>加上游程编码可达10-15倍</li>
+</ul>
+</details>
+<p><strong>练习9.5：多模型查询优化</strong>
+在一个多模型数据库中执行以下查询：
+"找出张三的所有朋友在最近30天内购买过的，且评分&gt;4星的商品"</p>
+<p>设计最优的执行计划，说明每步使用哪种数据模型。</p>
+<p><em>Hint</em>：考虑选择性和数据局部性。</p>
+<details>
+<summary>参考答案</summary>
+<p>最优执行计划：</p>
+<ol>
+<li><strong>文档查询</strong>（高选择性）</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>找到user_id where name = &quot;张三&quot;
+预期结果：1个用户ID
+</code></pre></div>
+
+<ol start="2">
+<li><strong>图遍历</strong>（关系查询）</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">从</span><span class="n">user_id出发</span><span class="err">，</span><span class="mi">1</span><span class="err">跳</span><span class="n">FRIEND关系</span>
+<span class="err">预期结果：</span><span class="o">~</span><span class="mi">150</span><span class="err">个朋友</span><span class="n">ID</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>时序查询</strong>（时间过滤）</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>查找最近30天的购买记录
+WHERE user_id IN (朋友ID列表) 
+AND timestamp &gt; now() - 30d
+预期结果：~500条购买记录
+</code></pre></div>
+
+<ol start="4">
+<li><strong>文档查询</strong>（评分过滤）</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>获取商品详情和评分
+WHERE product_id IN (购买的商品)
+AND rating &gt; 4
+预期结果：~50个商品
+</code></pre></div>
+
+<p>优化要点：</p>
+<ul>
+<li>先执行高选择性操作（找张三）</li>
+<li>利用图模型的关系遍历优势</li>
+<li>时序索引快速过滤时间范围</li>
+<li>批量查询减少往返</li>
+</ul>
+</details>
+<p><strong>练习9.6：CAP权衡分析</strong>
+设计一个全球部署的物联网平台的数据存储方案。需求：</p>
+<ul>
+<li>设备分布在全球，就近写入</li>
+<li>实时监控需要秒级数据可见性</li>
+<li>历史数据分析可以容忍分钟级延迟</li>
+<li>网络分区时设备必须能继续上报</li>
+</ul>
+<p>为实时和历史数据分别选择合适的NoSQL方案，说明CAP权衡。</p>
+<p><em>Hint</em>：考虑Lambda架构，不同层级不同权衡。</p>
+<details>
+<summary>参考答案</summary>
+<p>Lambda架构设计：</p>
+<p><strong>实时层（Speed Layer）</strong></p>
+<ul>
+<li>选择：AP系统（Cassandra）</li>
+<li>部署：多数据中心，就近写入</li>
+<li>一致性：最终一致性，允许短暂不一致</li>
+<li>可用性：网络分区时继续服务</li>
+<li>分区容错：必须容忍跨洲网络问题</li>
+</ul>
+<p>配置：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">-</span> 复制因子：3（每个数据中心）
+<span class="k">-</span> 一致性级别：LOCAL_QUORUM写，ONE读
+<span class="k">-</span> 数据保留：24小时
+</code></pre></div>
+
+<p><strong>批处理层（Batch Layer）</strong></p>
+<ul>
+<li>选择：CP系统（HBase on HDFS）</li>
+<li>部署：中心化部署，定期同步</li>
+<li>一致性：强一致性，准确的历史记录</li>
+<li>可用性：可以容忍短暂不可用</li>
+<li>分区容错：主备切换</li>
+</ul>
+<p>配置：</p>
+<div class="codehilite"><pre><span></span><code>- HDFS复制因子：3
+- HBase WAL开启
+- 定期快照和备份
+- 压缩：Snappy或LZ4
+</code></pre></div>
+
+<p><strong>服务层（Serving Layer）</strong></p>
+<ul>
+<li>时序数据库（InfluxDB）缓存最近数据</li>
+<li>提供统一查询接口</li>
+<li>智能路由：实时查询→Cassandra，历史查询→HBase</li>
+</ul>
+<p>CAP权衡理由：</p>
+<ol>
+<li>实时数据选AP：设备上报不能中断</li>
+<li>历史数据选CP：分析需要准确性</li>
+<li>通过分层架构同时满足不同需求</li>
+</ol>
+</details>
+<p><strong>练习9.7：图分区算法设计</strong>
+设计一个社交网络图的分区算法，目标是最小化跨分区边。已知：</p>
+<ul>
+<li>10亿用户，平均150条边</li>
+<li>100个分区</li>
+<li>用户活跃度服从幂律分布</li>
+<li>朋友关系有地理聚集性</li>
+</ul>
+<p><em>Hint</em>：考虑多目标优化和启发式方法。</p>
+<details>
+<summary>参考答案</summary>
+<p>混合分区算法设计：</p>
+<p><strong>第一阶段：社区检测</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 使用Louvain算法检测社区</span>
+<span class="n">communities</span> <span class="o">=</span> <span class="n">louvain_detection</span><span class="p">(</span><span class="n">graph</span><span class="p">)</span>
+<span class="c1"># 预期找到~10000个社区</span>
+</code></pre></div>
+
+<p><strong>第二阶段：社区分配</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 贪心分配社区到分区</span>
+<span class="n">partitions</span> <span class="o">=</span> <span class="p">[[]</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">100</span><span class="p">)]</span>
+<span class="k">for</span> <span class="n">community</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">communities</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">size</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+    <span class="c1"># 找负载最小的分区</span>
+    <span class="n">min_partition</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">partitions</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">current_size</span><span class="p">)</span>
+    <span class="c1"># 考虑边界成本</span>
+    <span class="k">if</span> <span class="n">boundary_edges</span><span class="p">(</span><span class="n">community</span><span class="p">,</span> <span class="n">min_partition</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">threshold</span><span class="p">:</span>
+        <span class="c1"># 找边界最少的分区</span>
+        <span class="n">min_partition</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">partitions</span><span class="p">,</span> 
+                          <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">boundary_edges</span><span class="p">(</span><span class="n">community</span><span class="p">,</span> <span class="n">p</span><span class="p">))</span>
+    <span class="n">min_partition</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">community</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>第三阶段：动态调整</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 处理超级节点</span>
+<span class="k">for</span> <span class="n">super_node</span> <span class="ow">in</span> <span class="n">nodes_with_degree</span> <span class="o">&gt;</span> <span class="mi">10000</span><span class="p">:</span>
+    <span class="c1"># 创建影子节点</span>
+    <span class="n">create_shadow_nodes</span><span class="p">(</span><span class="n">super_node</span><span class="p">,</span> <span class="n">partitions</span><span class="p">)</span>
+
+<span class="c1"># 边界优化</span>
+<span class="k">for</span> <span class="n">iteration</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">10</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">boundary_nodes</span><span class="p">:</span>
+        <span class="c1"># 计算移动收益</span>
+        <span class="n">gain</span> <span class="o">=</span> <span class="n">compute_move_gain</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">gain</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">move_node_to_best_partition</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>优化指标</strong>：</p>
+<ul>
+<li>边切割率：目标&lt;5%</li>
+<li>负载均衡：标准差&lt;10%</li>
+<li>局部性：同城用户尽量同分区</li>
+</ul>
+<p><strong>预期效果</strong>：</p>
+<ul>
+<li>跨分区边：~5-8%（利用社区结构）</li>
+<li>查询本地化率：&gt;90%（大部分查询单分区完成）</li>
+<li>复制因子：1.2（20%热点节点复制）</li>
+</ul>
+</details>
+<p><strong>练习9.8：NoSQL迁移方案</strong>
+设计从MySQL迁移到NoSQL的方案。现有系统：</p>
+<ul>
+<li>100GB用户表（1000万用户）</li>
+<li>1TB订单表（10亿订单）</li>
+<li>复杂JOIN查询</li>
+<li>事务要求</li>
+<li>零停机时间要求</li>
+</ul>
+<p><em>Hint</em>：考虑双写、数据一致性校验、回滚方案。</p>
+<details>
+<summary>参考答案</summary>
+<p>分阶段迁移方案：</p>
+<p><strong>Phase 1: 数据建模（2周）</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="mf">1.</span><span class="w"> </span><span class="n">分析查询模式</span>
+<span class="mf">2.</span><span class="w"> </span><span class="n">设计NoSQL模型</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">用户</span><span class="err">→</span><span class="n">文档数据库</span><span class="err">（</span><span class="n">MongoDB</span><span class="err">）</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">订单</span><span class="err">→</span><span class="n">列族存储</span><span class="err">（</span><span class="n">Cassandra</span><span class="err">）</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">关系</span><span class="err">→</span><span class="n">图数据库</span><span class="err">（</span><span class="n">Neo4j</span><span class="err">）</span>
+<span class="mf">3.</span><span class="w"> </span><span class="n">确定数据冗余策略</span>
+</code></pre></div>
+
+<p><strong>Phase 2: 双写部署（1周）</strong></p>
+<div class="codehilite"><pre><span></span><code>应用层改造：
+┌─────────────┐
+│  Application │
+├──────┬──────┤
+│ Write│ Read │
+│  ↓↓  │  ↓   │
+│MySQL │MySQL │
+│NoSQL │      │
+└──────┴──────┘
+</code></pre></div>
+
+<p><strong>Phase 3: 数据同步（2周）</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 历史数据迁移</span>
+
+<span class="m">1</span>.<span class="w"> </span>全量导出MySQL快照
+<span class="m">2</span>.<span class="w"> </span>ETL转换到NoSQL格式
+<span class="m">3</span>.<span class="w"> </span>批量导入NoSQL
+<span class="m">4</span>.<span class="w"> </span>增量同步（CDC）
+</code></pre></div>
+
+<p><strong>Phase 4: 一致性验证（1周）</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 对比验证脚本</span>
+<span class="k">for</span> <span class="n">sample</span> <span class="ow">in</span> <span class="n">random_sample</span><span class="p">(</span><span class="n">users</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">):</span>
+    <span class="n">mysql_data</span> <span class="o">=</span> <span class="n">fetch_from_mysql</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span>
+    <span class="n">nosql_data</span> <span class="o">=</span> <span class="n">fetch_from_nosql</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">deep_equal</span><span class="p">(</span><span class="n">mysql_data</span><span class="p">,</span> <span class="n">nosql_data</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>Phase 5: 流量切换（2周）</strong></p>
+<div class="codehilite"><pre><span></span><code># 灰度切换
+
+1. 1%读流量→NoSQL
+2. 监控性能和正确性
+3. 逐步增加：1%→10%→50%→100%
+4. 保持双写
+</code></pre></div>
+
+<p><strong>Phase 6: MySQL下线（1周）</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="mf">1.</span><span class="w"> </span><span class="n">停止双写</span>
+<span class="mf">2.</span><span class="w"> </span><span class="n">MySQL设为只读</span>
+<span class="mf">3.</span><span class="w"> </span><span class="n">保留1个月用于回滚</span>
+<span class="mf">4.</span><span class="w"> </span><span class="n">最终下线</span>
+</code></pre></div>
+
+<p><strong>回滚方案</strong>：</p>
+<ul>
+<li>Phase 1-3：无需回滚</li>
+<li>Phase 4-5：切回MySQL读</li>
+<li>Phase 6：从备份恢复+增量回放</li>
+</ul>
+<p><strong>风险控制</strong>：</p>
+<ul>
+<li>每阶段设置检查点</li>
+<li>保持MySQL备份</li>
+<li>监控关键指标</li>
+<li>准备降级开关</li>
+</ul>
+</details>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter8.html" class="nav-link prev">← 第8章：分布式查询处理</a><a href="chapter10.html" class="nav-link next">第10章：内存数据库 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

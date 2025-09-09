@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第1章：数据库系统架构</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item " >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">数据库系统深度解析</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item active" >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第1章：数据库系统架构</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第2章：存储与索引结构</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第3章：查询处理与优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第4章：事务处理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第5章：并发控制</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第6章：分布式基础</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第7章：分布式事务</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第8章：分布式查询处理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第9章：NoSQL数据库</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第10章：内存数据库</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter11.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第11章：向量数据库与相似性搜索</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter12.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第12章：机器学习工作负载优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="1">第1章：数据库系统架构</h1>
+<p>数据库系统架构是理解现代数据库技术的基石。本章将深入探讨数据库系统的核心组件及其相互作用，从存储引擎的分层设计到高效的缓冲池管理，从可靠的日志恢复机制到支持高并发的MVCC技术。通过本章学习，您将建立起对数据库内部运作机制的系统性认识，为后续章节的深入学习打下坚实基础。</p>
+<h2 id="11">1.1 存储引擎架构</h2>
+<h3 id="111">1.1.1 分层架构设计</h3>
+<p>现代数据库系统的架构设计体现了计算机科学中"分而治之"的核心思想。通过将复杂的数据管理系统分解为多个层次，每层专注于特定的职责，实现了高度的模块化和可维护性。这种设计不仅简化了系统的复杂度，还为性能优化和功能扩展提供了清晰的边界。</p>
+<div class="codehilite"><pre><span></span><code>┌─────────────────────────────────┐
+│<span class="w">      </span><span class="n">SQL</span><span class="w"> </span><span class="nf">Layer </span><span class="p">(</span>查询层<span class="p">)</span><span class="w">         </span>│<span class="w">  </span><span class="o">&lt;-</span><span class="w"> </span>解析<span class="n">SQL</span>、权限检查、查询优化
+├─────────────────────────────────┤
+│<span class="w">   </span><span class="nf">Executor </span><span class="p">(</span>执行器<span class="p">)</span><span class="w">             </span>│<span class="w">  </span><span class="o">&lt;-</span><span class="w"> </span>执行物理计划、调用存储接口
+├─────────────────────────────────┤
+│<span class="w">   </span><span class="n">Transaction</span><span class="w"> </span><span class="nf">Manager </span><span class="p">(</span>事务管理<span class="p">)</span><span class="w"> </span>│<span class="w">  </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">ACID保证</span>、并发控制
+├─────────────────────────────────┤
+│<span class="w">   </span><span class="n">Storage</span><span class="w"> </span><span class="nf">Engine </span><span class="p">(</span>存储引擎<span class="p">)</span><span class="w">     </span>│<span class="w">  </span><span class="o">&lt;-</span><span class="w"> </span>数据组织、索引管理
+├─────────────────────────────────┤
+│<span class="w">   </span><span class="n">Buffer</span><span class="w"> </span><span class="nf">Pool </span><span class="p">(</span>缓冲池<span class="p">)</span><span class="w">          </span>│<span class="w">  </span><span class="o">&lt;-</span><span class="w"> </span>内存管理、页面缓存
+├─────────────────────────────────┤
+│<span class="w">   </span><span class="n">Disk</span><span class="w"> </span><span class="nf">Manager </span><span class="p">(</span>磁盘管理器<span class="p">)</span><span class="w">     </span>│<span class="w">  </span><span class="o">&lt;-</span><span class="w"> </span>文件<span class="n">I</span><span class="o">/</span><span class="n">O</span>、空间分配
+└─────────────────────────────────┘
+<span class="w">           </span>↓
+<span class="w">    </span>┌──────────────┐
+<span class="w">    </span>│<span class="w">  </span><span class="n">File</span><span class="w"> </span><span class="n">System</span><span class="w"> </span>│<span class="w">  </span><span class="o">&lt;-</span><span class="w"> </span>操作系统文件系统
+<span class="w">    </span>└──────────────┘
+</code></pre></div>
+
+<p>这种分层架构的设计理念源于OSI网络模型的成功经验。每一层都定义了清晰的接口，上层通过标准化的API调用下层服务，而无需了解具体实现细节。这种抽象带来了多重好处：</p>
+<ul>
+<li>
+<p><strong>模块化与可替换性</strong>：比如MySQL支持多种存储引擎（InnoDB、MyISAM、Memory等），用户可以根据应用场景选择最合适的引擎。每个引擎都实现了相同的接口，但内部实现完全不同。</p>
+</li>
+<li>
+<p><strong>独立优化</strong>：缓冲池管理器可以独立优化其替换算法，而不影响上层的查询执行器。同样，磁盘管理器可以针对SSD优化I/O模式，而上层完全透明。</p>
+</li>
+<li>
+<p><strong>错误隔离</strong>：每层都有自己的错误处理机制。例如，磁盘I/O错误在磁盘管理器层处理，事务冲突在事务管理层解决，SQL语法错误在查询层捕获。</p>
+</li>
+<li>
+<p><strong>性能诊断</strong>：分层架构使得性能瓶颈定位更加容易。通过在每层添加性能计数器，可以准确识别是查询优化、执行、还是I/O成为瓶颈。</p>
+</li>
+</ul>
+<h3 id="112">1.1.2 存储管理器职责</h3>
+<p>存储管理器是数据库的"心脏"，负责将抽象的表和索引映射到具体的磁盘块。它需要解决的核心问题包括：</p>
+<ol>
+<li><strong>空间管理（Space Management）</strong></li>
+</ol>
+<p>数据库文件的空间管理类似于操作系统的内存管理，但面临更复杂的挑战：</p>
+<ul>
+<li><strong>空间分配策略</strong>：</li>
+<li>连续分配：提高顺序访问性能，但容易产生外部碎片</li>
+<li>链式分配：灵活但随机访问开销大</li>
+<li>
+<p>索引分配：平衡了灵活性和性能，多数现代数据库采用此方式</p>
+</li>
+<li>
+<p><strong>空间回收机制</strong>：</p>
+</li>
+<li>立即回收：DELETE后立即标记为可用，可能导致碎片</li>
+<li>延迟回收：批量回收，减少碎片但增加空间占用</li>
+<li>在线碎片整理：不停机情况下重组数据，技术复杂度高</li>
+</ul>
+<ol start="2">
+<li><strong>页面管理（Page Management）</strong></li>
+</ol>
+<p>页面是数据库I/O的原子单位，其设计直接影响系统性能：</p>
+<ul>
+<li><strong>页面大小的权衡</strong>：</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>小页面（4KB）          大页面（64KB）
+
++ 细粒度锁            + 顺序I/O效率高
++ 内存利用率高        + 压缩效果好
+- 元数据开销大        - 随机访问浪费
+- 顺序扫描慢          - 并发冲突概率高
+</code></pre></div>
+
+<ul>
+<li><strong>页面分配策略</strong>：</li>
+<li>堆文件（Heap File）：无序存储，适合全表扫描</li>
+<li>排序文件（Sorted File）：按键值排序，范围查询高效</li>
+<li>哈希文件（Hash File）：等值查询O(1)，但不支持范围查询</li>
+</ul>
+<ol start="3">
+<li><strong>并发控制协调</strong></li>
+</ol>
+<p>存储管理器必须协调多个事务的并发访问：</p>
+<ul>
+<li><strong>Latch vs Lock</strong>：</li>
+<li>Latch：保护内存数据结构，持有时间短（微秒级）</li>
+<li>
+<p>Lock：保护数据库逻辑内容，持有时间长（毫秒到秒级）</p>
+</li>
+<li>
+<p><strong>层次化锁管理</strong>：</p>
+</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>Database Level Lock
+     ↓
+Table Level Lock
+     ↓
+Page Level Lock
+     ↓
+Row Level Lock
+</code></pre></div>
+
+<ol start="4">
+<li><strong>崩溃恢复支持</strong></li>
+</ol>
+<p>存储管理器需要与日志系统紧密配合：</p>
+<ul>
+<li>维护页面的LSN（Log Sequence Number）</li>
+<li>实现页面的原子写入（通过双写缓冲或影子页面）</li>
+<li>支持部分写入检测（通过校验和）</li>
+</ul>
+<p><strong>Rule of Thumb: 页面大小选择决策树</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">workload</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">OLTP</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">storage</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">SSD</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">page_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="n">KB</span><span class="p">;</span><span class="w">  </span><span class="o">//</span><span class="w"> </span><span class="n">SSD随机访问快</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">page_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="n">KB</span><span class="p">;</span><span class="w">  </span><span class="o">//</span><span class="w"> </span><span class="err">平衡随机访问和空间效率</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">workload</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">OLAP</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">compression_enabled</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">page_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">64</span><span class="n">KB</span><span class="p">;</span><span class="w">  </span><span class="o">//</span><span class="w"> </span><span class="err">大页面压缩效果好</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">page_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">16</span><span class="o">-</span><span class="mi">32</span><span class="n">KB</span><span class="p">;</span><span class="w">  </span><span class="o">//</span><span class="w"> </span><span class="err">顺序扫描效率</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="n">Mixed</span><span class="w"> </span><span class="n">workload</span>
+<span class="w">    </span><span class="n">page_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">16</span><span class="n">KB</span><span class="p">;</span><span class="w">  </span><span class="o">//</span><span class="w"> </span><span class="err">折中方案</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>实际案例：</p>
+<ul>
+<li>PostgreSQL: 8KB（可配置）</li>
+<li>MySQL InnoDB: 16KB（默认），支持4KB、8KB、32KB、64KB</li>
+<li>Oracle: 2KB-32KB，通常8KB</li>
+<li>SQL Server: 8KB（固定）</li>
+</ul>
+<h3 id="113">1.1.3 页面组织与管理</h3>
+<p>数据库页面的内部组织是一个精妙的工程设计，需要在空间效率、访问速度和维护成本之间找到平衡。Slotted Page是最经典的页面组织方式，它的设计理念影响了几乎所有现代数据库系统。</p>
+<div class="codehilite"><pre><span></span><code>┌──────────────────────────────────────┐
+│<span class="w">         </span><span class="nv">Page</span><span class="w"> </span><span class="nv">Header</span><span class="w"> </span><span class="ss">(</span><span class="mi">20</span><span class="o">-</span><span class="mi">40</span><span class="w"> </span><span class="nv">bytes</span><span class="ss">)</span><span class="w">    </span>│
+│<span class="w">  </span>┌─────────────────────────────────┐<span class="w"> </span>│
+│<span class="w">  </span>│<span class="w"> </span><span class="nv">PageID</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nv">LSN</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nv">Free</span><span class="w"> </span><span class="nv">Space</span><span class="w">       </span>│<span class="w"> </span>│
+│<span class="w">  </span>│<span class="w"> </span><span class="nv">Checksum</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nv">Flags</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="k">Next</span><span class="o">/</span><span class="nv">Prev</span><span class="w">    </span>│<span class="w"> </span>│
+│<span class="w">  </span>└─────────────────────────────────┘<span class="w"> </span>│
+├──────────────────────────────────────┤
+│<span class="w">         </span><span class="nv">Slot</span><span class="w"> </span><span class="nv">Array</span><span class="w"> </span><span class="ss">(</span><span class="nv">grows</span><span class="w"> </span>→<span class="ss">)</span><span class="w">         </span>│
+│<span class="w">  </span>┌────┬────┬────┬────┬───<span class="w">         </span>│<span class="w"> </span>│
+│<span class="w">  </span>│<span class="nv">Slot</span>│<span class="nv">Slot</span>│<span class="nv">Slot</span>│<span class="nv">Slot</span>│...<span class="w">         </span>│<span class="w"> </span>│
+│<span class="w">  </span>│<span class="w"> </span><span class="sc">#0</span><span class="w"> </span>│<span class="w"> </span><span class="sc">#1</span><span class="w"> </span>│<span class="w"> </span><span class="sc">#2</span><span class="w"> </span>│<span class="w"> </span><span class="sc">#3</span><span class="w"> </span>│<span class="w">            </span>│<span class="w"> </span>│
+│<span class="w">  </span>└────┴────┴────┴────┴───<span class="w">         </span>│<span class="w"> </span>│
+├──────────────────────────────────────┤
+│<span class="w">                                      </span>│
+│<span class="w">         </span><span class="nv">Free</span><span class="w"> </span><span class="nv">Space</span><span class="w">                   </span>│
+│<span class="w">     </span><span class="ss">(</span><span class="nv">contracts</span><span class="w"> </span><span class="nv">as</span><span class="w"> </span><span class="nv">data</span><span class="w"> </span><span class="nv">grows</span><span class="ss">)</span><span class="w">       </span>│
+│<span class="w">                                      </span>│
+├──────────────────────────────────────┤
+│<span class="w">         </span><span class="nv">Tuple</span><span class="w"> </span><span class="nv">Data</span><span class="w"> </span><span class="ss">(</span>←<span class="w"> </span><span class="nv">grows</span><span class="ss">)</span><span class="w">         </span>│
+│<span class="w">  </span>┌─────────────────────────────────┐<span class="w"> </span>│
+│<span class="w">  </span>│<span class="w">    </span><span class="nv">Tuple</span><span class="w"> </span><span class="sc">#3</span><span class="w"> </span><span class="ss">(</span><span class="nv">newest</span><span class="ss">)</span><span class="w">            </span>│<span class="w"> </span>│
+│<span class="w">  </span>├─────────────────────────────────┤<span class="w"> </span>│
+│<span class="w">  </span>│<span class="w">    </span><span class="nv">Tuple</span><span class="w"> </span><span class="sc">#2</span><span class="w">                     </span>│<span class="w"> </span>│
+│<span class="w">  </span>├─────────────────────────────────┤<span class="w"> </span>│
+│<span class="w">  </span>│<span class="w">    </span><span class="nv">Tuple</span><span class="w"> </span><span class="sc">#1</span><span class="w">                     </span>│<span class="w"> </span>│
+│<span class="w">  </span>├─────────────────────────────────┤<span class="w"> </span>│
+│<span class="w">  </span>│<span class="w">    </span><span class="nv">Tuple</span><span class="w"> </span><span class="sc">#0</span><span class="w"> </span><span class="ss">(</span><span class="nv">oldest</span><span class="ss">)</span><span class="w">            </span>│<span class="w"> </span>│
+│<span class="w">  </span>└─────────────────────────────────┘<span class="w"> </span>│
+└──────────────────────────────────────┘
+</code></pre></div>
+
+<p><strong>页面头部详解</strong>：</p>
+<ul>
+<li><strong>PageID</strong>：页面的唯一标识符，通常是文件ID + 页面偏移量</li>
+<li><strong>LSN（Log Sequence Number）</strong>：最后修改此页面的日志记录编号，用于恢复</li>
+<li><strong>Free Space Pointer</strong>：指向空闲空间的起始位置</li>
+<li><strong>Checksum</strong>：页面完整性校验，检测部分写入和损坏</li>
+<li><strong>Flags</strong>：页面类型（数据页、索引页、溢出页等）和状态标志</li>
+<li><strong>Next/Prev Pointers</strong>：用于链接相关页面（如B+树的叶子节点）</li>
+</ul>
+<p><strong>Slot Array的精妙设计</strong>：</p>
+<p>每个slot是一个定长的元数据项（通常4字节），包含：</p>
+<ul>
+<li><strong>Offset（2字节）</strong>：记录在页面内的偏移量</li>
+<li><strong>Length（2字节）</strong>：记录的长度（支持变长记录）</li>
+<li><strong>Flags（可选）</strong>：记录状态（已删除、已更新等）</li>
+</ul>
+<p>Slot Array从页面头部向后增长，而实际数据从页面尾部向前增长，这种设计的优势：</p>
+<ol>
+<li><strong>支持变长记录</strong>：不同长度的记录可以紧密排列，无需预分配固定空间</li>
+<li><strong>记录重定位透明</strong>：页面压缩时可以移动记录位置，只需更新slot中的偏移量</li>
+<li><strong>快速定位</strong>：通过slot号直接计算slot位置，O(1)访问</li>
+<li><strong>空间回收简单</strong>：删除记录只需标记slot为无效，实际空间在压缩时回收</li>
+</ol>
+<p><strong>页面压缩与碎片整理</strong>：</p>
+<p>随着记录的插入和删除，页面内会产生碎片：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">压缩前</span><span class="err">：</span>
+<span class="o">[</span><span class="n">Header</span><span class="o">][</span><span class="n">Slots</span><span class="o">][</span><span class="n">Free</span><span class="o">][</span><span class="n">Del</span><span class="o">][</span><span class="n">T2</span><span class="o">][</span><span class="n">Del</span><span class="o">][</span><span class="n">T4</span><span class="o">][</span><span class="n">Free</span><span class="o">][</span><span class="n">T1</span><span class="o">]</span>
+<span class="w">                     </span><span class="err">↑</span><span class="n">deleted</span><span class="w">  </span><span class="err">↑</span><span class="n">deleted</span>
+
+<span class="n">压缩后</span><span class="err">：</span>
+<span class="o">[</span><span class="n">Header</span><span class="o">][</span><span class="n">Slots</span><span class="o">][</span><span class="n">----Free Space----</span><span class="o">][</span><span class="n">T4</span><span class="o">][</span><span class="n">T2</span><span class="o">][</span><span class="n">T1</span><span class="o">]</span>
+</code></pre></div>
+
+<p>压缩算法：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">compact_page</span><span class="p">(</span><span class="n">page</span><span class="p">):</span>
+    <span class="c1"># 1. 收集所有有效记录</span>
+    <span class="n">valid_records</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">slot</span> <span class="ow">in</span> <span class="n">page</span><span class="o">.</span><span class="n">slots</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">slot</span><span class="o">.</span><span class="n">deleted</span><span class="p">:</span>
+            <span class="n">record</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">slot</span><span class="o">.</span><span class="n">offset</span><span class="p">,</span> <span class="n">slot</span><span class="o">.</span><span class="n">length</span><span class="p">)</span>
+            <span class="n">valid_records</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">slot</span><span class="p">,</span> <span class="n">record</span><span class="p">))</span>
+
+    <span class="c1"># 2. 从页面尾部重新排列</span>
+    <span class="n">offset</span> <span class="o">=</span> <span class="n">PAGE_SIZE</span>
+    <span class="k">for</span> <span class="n">slot</span><span class="p">,</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">valid_records</span><span class="p">:</span>
+        <span class="n">offset</span> <span class="o">-=</span> <span class="nb">len</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+        <span class="n">page</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">offset</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+        <span class="n">slot</span><span class="o">.</span><span class="n">offset</span> <span class="o">=</span> <span class="n">offset</span>  <span class="c1"># 更新slot指向新位置</span>
+
+    <span class="c1"># 3. 更新空闲空间指针</span>
+    <span class="n">page</span><span class="o">.</span><span class="n">free_space_start</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">header</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">slots</span><span class="p">)</span>
+    <span class="n">page</span><span class="o">.</span><span class="n">free_space_end</span> <span class="o">=</span> <span class="n">offset</span>
+</code></pre></div>
+
+<p><strong>高级页面组织技术</strong>：</p>
+<ol>
+<li>
+<p><strong>PAX（Partition Attributes Across）</strong>：
+   - 将页面内的记录按列存储
+   - 提高CPU缓存利用率
+   - 特别适合分析型查询</p>
+</li>
+<li>
+<p><strong>压缩页面</strong>：
+   - 字典压缩：相同值只存储一次
+   - 前缀压缩：相邻记录的公共前缀只存一份
+   - 位图压缩：用位图表示NULL值或布尔字段</p>
+</li>
+<li>
+<p><strong>大对象处理（LOB）</strong>：
+   - 溢出页面：大对象存储在单独的页面链
+   - TOAST（The Oversized-Attribute Storage Technique）：PostgreSQL的大对象存储
+   - 行外存储：只在主记录中保留指针</p>
+</li>
+</ol>
+<h2 id="12">1.2 缓冲池管理</h2>
+<h3 id="121">1.2.1 缓冲池设计原理</h3>
+<p>缓冲池是数据库系统中最重要的内存结构，它在主存和磁盘之间建立了一个高速缓存层。一个设计良好的缓冲池可以将数据库性能提升几个数量级。理解缓冲池的工作原理，需要从计算机体系结构的存储层次说起。</p>
+<p><strong>存储层次与访问延迟</strong>：</p>
+<div class="codehilite"><pre><span></span><code>CPU寄存器    : ~1 cycle        (0.3ns)
+L1 Cache    : ~4 cycles       (1ns)
+L2 Cache    : ~10 cycles      (3ns)
+L3 Cache    : ~40 cycles      (10ns)
+主内存(DRAM) : ~100-300 cycles (100ns)
+SSD         : ~10,000 cycles  (10μs)
+HDD         : ~10,000,000 cycles (10ms)
+</code></pre></div>
+
+<p>这个巨大的延迟差异（内存vs磁盘相差10^5倍）正是缓冲池存在的根本原因。缓冲池通过将"热"数据保持在内存中，将大部分数据访问的延迟从毫秒级降低到纳秒级。</p>
+<p><strong>缓冲池面临的核心挑战</strong>：</p>
+<ol>
+<li>
+<p><strong>容量限制与替换决策</strong>
+   - 内存容量远小于数据库大小（典型比例1:10到1:100）
+   - 需要智能的替换算法识别"热"数据
+   - 错误的替换决策代价高昂（一次磁盘I/O = 数万次内存访问）</p>
+</li>
+<li>
+<p><strong>并发控制的复杂性</strong>
+   - 数百个线程同时访问缓冲池
+   - 需要细粒度的锁避免瓶颈
+   - 保证数据一致性的同时最大化并发</p>
+</li>
+<li>
+<p><strong>脏页管理的权衡</strong>
+   - 过早刷新：增加I/O开销
+   - 过晚刷新：恢复时间变长，内存压力大
+   - 需要自适应的刷新策略</p>
+</li>
+<li>
+<p><strong>NUMA架构的挑战</strong>
+   - 现代服务器多是NUMA（Non-Uniform Memory Access）架构
+   - 跨NUMA节点访问内存延迟高2-3倍
+   - 需要NUMA感知的缓冲池设计</p>
+</li>
+</ol>
+<p><strong>缓冲池的核心数据结构</strong>：</p>
+<div class="codehilite"><pre><span></span><code>┌─────────────────────────────────────────────────┐
+│           Buffer Pool Manager                   │
+├─────────────────────────────────────────────────┤
+│                                                 │
+│  ┌──────────────────────────────────────┐      │
+│  │     Page Table (Hash Table)          │      │
+│  │  ┌────────────────────────────┐      │      │
+│  │  │ PageID → Frame# + Metadata │      │      │
+│  │  │ (FileID, PageNum) → Frame  │      │      │
+│  │  └────────────────────────────┘      │      │
+│  └──────────────────────────────────────┘      │
+│                                                 │
+│  ┌──────────────────────────────────────┐      │
+│  │     Buffer Frames (Fixed Array)      │      │
+│  │  ┌──────┬──────┬──────┬──────┐      │      │
+│  │  │Frame0│Frame1│Frame2│Frame3│ ...  │      │
+│  │  │ Page │ Page │ Page │ Page │      │      │
+│  │  └──────┴──────┴──────┴──────┘      │      │
+│  └──────────────────────────────────────┘      │
+│                                                 │
+│  ┌──────────────────────────────────────┐      │
+│  │     Replacement Policy Manager       │      │
+│  │  ┌─────────────────────────────┐     │      │
+│  │  │ LRU List / Clock Hand       │     │      │
+│  │  │ Access History / Statistics │     │      │
+│  │  └─────────────────────────────┘     │      │
+│  └──────────────────────────────────────┘      │
+│                                                 │
+│  ┌──────────────────────────────────────┐      │
+│  │     Dirty Page Manager               │      │
+│  │  ┌─────────────────────────────┐     │      │
+│  │  │ Dirty Page Set               │     │      │
+│  │  │ Flush Queue                  │     │      │
+│  │  │ Checkpoint Info              │     │      │
+│  │  └─────────────────────────────┘     │      │
+│  └──────────────────────────────────────┘      │
+│                                                 │
+└─────────────────────────────────────────────────┘
+</code></pre></div>
+
+<p><strong>关键组件详解</strong>：</p>
+<ol>
+<li>
+<p><strong>Page Table（页表）</strong>
+   - 实现：通常是可扩展哈希表或Cuckoo哈希
+   - 作用：O(1)时间判断页面是否在缓冲池中
+   - 元数据：引用计数、脏标志、访问时间、LSN等</p>
+</li>
+<li>
+<p><strong>Buffer Frames（缓冲帧）</strong>
+   - 固定大小的内存块数组
+   - 每个frame可以容纳一个数据页
+   - 预分配避免运行时内存分配开销</p>
+</li>
+<li>
+<p><strong>Control Blocks（控制块）</strong></p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">BufferControlBlock</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">PageID</span><span class="w"> </span><span class="n">page_id</span><span class="p">;</span><span class="w">           </span><span class="c1">// 页面标识</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">pin_count</span><span class="p">;</span><span class="w">        </span><span class="c1">// 引用计数</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">is_dirty</span><span class="p">;</span><span class="w">             </span><span class="c1">// 脏页标志</span>
+<span class="w">    </span><span class="n">RWLatch</span><span class="w"> </span><span class="n">latch</span><span class="p">;</span><span class="w">            </span><span class="c1">// 读写锁</span>
+<span class="w">    </span><span class="n">LSN</span><span class="w"> </span><span class="n">page_lsn</span><span class="p">;</span><span class="w">             </span><span class="c1">// 页面LSN</span>
+<span class="w">    </span><span class="n">timestamp</span><span class="w"> </span><span class="n">last_access</span><span class="p">;</span><span class="w">     </span><span class="c1">// 最后访问时间</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">access_count</span><span class="p">;</span><span class="w">     </span><span class="c1">// 访问次数</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">BCB</span><span class="w"> </span><span class="o">*</span><span class="n">next_lru</span><span class="p">;</span><span class="w">      </span><span class="c1">// LRU链表指针</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">BCB</span><span class="w"> </span><span class="o">*</span><span class="n">prev_lru</span><span class="p">;</span><span class="w">      </span>
+<span class="p">};</span>
+</code></pre></div>
+
+<ol start="4">
+<li>
+<p><strong>Free List（空闲列表）</strong>
+   - 维护未使用的buffer frame
+   - 初始化时所有frame都在free list中
+   - 使用栈或队列结构实现</p>
+</li>
+<li>
+<p><strong>Pin/Unpin机制</strong></p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">pin_page</span><span class="p">(</span><span class="n">page_id</span><span class="p">):</span>
+    <span class="c1"># 1. 查找页表</span>
+    <span class="k">if</span> <span class="n">page_id</span> <span class="ow">in</span> <span class="n">page_table</span><span class="p">:</span>
+        <span class="n">frame</span> <span class="o">=</span> <span class="n">page_table</span><span class="p">[</span><span class="n">page_id</span><span class="p">]</span>
+        <span class="n">frame</span><span class="o">.</span><span class="n">pin_count</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">update_access_history</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">frame</span>
+
+    <span class="c1"># 2. 页面不在缓冲池，需要加载</span>
+    <span class="k">if</span> <span class="n">free_list</span><span class="o">.</span><span class="n">empty</span><span class="p">():</span>
+        <span class="c1"># 3. 选择victim页面</span>
+        <span class="n">victim</span> <span class="o">=</span> <span class="n">replacement_policy</span><span class="o">.</span><span class="n">select_victim</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">victim</span><span class="o">.</span><span class="n">is_dirty</span><span class="p">:</span>
+            <span class="n">flush_page</span><span class="p">(</span><span class="n">victim</span><span class="p">)</span>
+        <span class="n">evict_page</span><span class="p">(</span><span class="n">victim</span><span class="p">)</span>
+        <span class="n">free_list</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">victim</span><span class="o">.</span><span class="n">frame_id</span><span class="p">)</span>
+
+    <span class="c1"># 4. 分配frame并加载页面</span>
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">free_list</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+    <span class="n">load_page_from_disk</span><span class="p">(</span><span class="n">page_id</span><span class="p">,</span> <span class="n">frame</span><span class="p">)</span>
+    <span class="n">page_table</span><span class="p">[</span><span class="n">page_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">frame</span>
+    <span class="n">frame</span><span class="o">.</span><span class="n">pin_count</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">frame</span>
+
+<span class="k">def</span> <span class="nf">unpin_page</span><span class="p">(</span><span class="n">page_id</span><span class="p">,</span> <span class="n">is_dirty</span><span class="p">):</span>
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">page_table</span><span class="p">[</span><span class="n">page_id</span><span class="p">]</span>
+    <span class="n">frame</span><span class="o">.</span><span class="n">pin_count</span> <span class="o">-=</span> <span class="mi">1</span>
+    <span class="n">frame</span><span class="o">.</span><span class="n">is_dirty</span> <span class="o">|=</span> <span class="n">is_dirty</span>
+    <span class="k">if</span> <span class="n">frame</span><span class="o">.</span><span class="n">pin_count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">replacement_policy</span><span class="o">.</span><span class="n">mark_evictable</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span>
+</code></pre></div>
+
+<h3 id="122">1.2.2 页面替换算法</h3>
+<p>当缓冲池满时，需要选择victim页面进行替换。常见算法及其权衡：</p>
+<p><strong>LRU (Least Recently Used)</strong></p>
+<ul>
+<li>原理：淘汰最久未使用的页面</li>
+<li>优点：实现简单，适用于具有时间局部性的访问模式</li>
+<li>缺点：对顺序扫描敏感（Sequential Flooding）</li>
+</ul>
+<p><strong>Clock算法</strong></p>
+<ul>
+<li>原理：近似LRU，使用引用位（reference bit）</li>
+<li>优点：开销小，$O(1)$的页面访问开销</li>
+<li>实现：</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>每个页面维护reference bit
+访问时：set reference bit = 1
+替换时：
+  while (page.ref_bit == 1):
+    page.ref_bit = 0
+    advance clock hand
+  evict current page
+</code></pre></div>
+
+<p><strong>LRU-K算法</strong></p>
+<ul>
+<li>原理：基于最近K次访问时间进行决策</li>
+<li>优点：能够区分冷热数据，避免顺序扫描污染</li>
+<li>参数选择：K=2通常效果最佳（LRU-2）</li>
+<li>时间间隔计算：$T_{last_K} - T_{first}$</li>
+</ul>
+<p><strong>Rule of Thumb: 缓冲池大小配置</strong></p>
+<ul>
+<li><strong>OLTP系统</strong>：工作集大小的1.5-2倍</li>
+<li><strong>OLAP系统</strong>：可用内存的60-80%</li>
+<li><strong>混合负载</strong>：监控缓冲池命中率，目标&gt;95%</li>
+<li>计算公式：$BufferPoolSize = WorkingSetSize \times (1 + \alpha)$，其中$\alpha$是安全系数（0.5-1.0）</li>
+</ul>
+<h3 id="123">1.2.3 脏页管理与刷新策略</h3>
+<p>脏页（Dirty Page）是已修改但尚未写入磁盘的页面。脏页管理策略影响系统性能和恢复时间：</p>
+<p><strong>后台刷新（Background Flushing）</strong></p>
+<ul>
+<li>定期将脏页写入磁盘</li>
+<li>避免检查点时大量I/O</li>
+<li>阈值设置：脏页比例超过30-50%时触发</li>
+</ul>
+<p><strong>自适应刷新（Adaptive Flushing）</strong></p>
+<ul>
+<li>根据系统负载动态调整刷新速率</li>
+<li>公式：$FlushRate = f(DirtyPageRatio, LogSpaceUsed, IOCapacity)$</li>
+</ul>
+<h2 id="13">1.3 日志与恢复机制</h2>
+<h3 id="131-wal">1.3.1 WAL原理</h3>
+<p>Write-Ahead Logging (WAL) 是保证数据库ACID特性的基础机制。核心原则：</p>
+<ol>
+<li><strong>Force Log at Commit</strong>：事务提交前，相关日志必须持久化</li>
+<li><strong>No Force Data at Commit</strong>：事务提交时，数据页不必立即写入磁盘</li>
+<li><strong>WAL Protocol</strong>：修改数据页前，相应的日志记录必须先写入</li>
+</ol>
+<p>日志记录格式：</p>
+<div class="codehilite"><pre><span></span><code>┌────────────┬────────────┬────────────┬────────────┬────────────┐
+│    LSN     │    Type    │    TxnID   │   PageID   │    Data    │
+└────────────┴────────────┴────────────┴────────────┴────────────┘
+</code></pre></div>
+
+<p>LSN (Log Sequence Number) 的作用：</p>
+<ul>
+<li>唯一标识每条日志记录</li>
+<li>确定日志的顺序关系</li>
+<li>用于恢复时的一致性检查</li>
+</ul>
+<h3 id="132-aries">1.3.2 ARIES恢复算法</h3>
+<p>ARIES (Algorithm for Recovery and Isolation Exploiting Semantics) 是工业界广泛采用的恢复算法，包含三个阶段：</p>
+<ol>
+<li>
+<p><strong>Analysis Phase（分析阶段）</strong>
+- 从最后一个检查点开始扫描日志
+- 重建崩溃时的事务表（ATT）和脏页表（DPT）
+- 确定RedoLSN（重做的起始点）</p>
+</li>
+<li>
+<p><strong>Redo Phase（重做阶段）</strong>
+- 从RedoLSN开始顺序扫描日志
+- 重做所有更新操作（包括未提交事务的）
+- 恢复数据库到崩溃前的状态</p>
+</li>
+<li>
+<p><strong>Undo Phase（撤销阶段）</strong>
+- 撤销所有未提交事务的操作
+- 使用补偿日志记录（CLR）避免重复撤销
+- 逆序处理，确保正确性</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">Timeline</span><span class="o">:</span>
+<span class="w">    </span><span class="n">T1</span><span class="o">:</span><span class="w"> </span><span class="n">BEGIN</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">UPDATE</span><span class="w"> </span><span class="n">A</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">COMMIT</span>
+<span class="w">    </span><span class="n">T2</span><span class="o">:</span><span class="w"> </span><span class="n">BEGIN</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">UPDATE</span><span class="w"> </span><span class="n">B</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="o">(</span><span class="n">crash</span><span class="o">)</span>
+
+<span class="n">Recovery</span><span class="o">:</span>
+<span class="w">    </span><span class="n">Analysis</span><span class="o">:</span><span class="w"> </span><span class="err">识别</span><span class="n">T1已提交</span><span class="err">，</span><span class="n">T2未提交</span>
+<span class="w">    </span><span class="n">Redo</span><span class="o">:</span><span class="w"> </span><span class="err">重做</span><span class="n">UPDATE</span><span class="w"> </span><span class="n">A和UPDATE</span><span class="w"> </span><span class="n">B</span>
+<span class="w">    </span><span class="n">Undo</span><span class="o">:</span><span class="w"> </span><span class="err">撤销</span><span class="n">UPDATE</span><span class="w"> </span><span class="n">B</span>
+</code></pre></div>
+
+<h3 id="133">1.3.3 检查点机制</h3>
+<p>检查点（Checkpoint）减少恢复时需要处理的日志量：</p>
+<p><strong>模糊检查点（Fuzzy Checkpoint）</strong></p>
+<ul>
+<li>不阻塞正常事务处理</li>
+<li>记录检查点时刻的活跃事务和脏页信息</li>
+<li>优点：对系统性能影响小</li>
+</ul>
+<p><strong>Rule of Thumb: 日志配置最佳实践</strong></p>
+<ul>
+<li><strong>日志文件大小</strong>：单个日志文件100MB-1GB</li>
+<li><strong>日志缓冲区</strong>：8MB-16MB（OLTP），32MB-64MB（批处理）</li>
+<li><strong>检查点间隔</strong>：5-10分钟或日志量的30-50%</li>
+<li><strong>日志刷新策略</strong>：组提交（Group Commit），批量刷新以提高吞吐量</li>
+</ul>
+<h2 id="14-mvcc">1.4 MVCC原理</h2>
+<p>Multi-Version Concurrency Control (MVCC) 是现代数据库实现高并发的关键技术，通过维护数据的多个版本来实现读写不阻塞。</p>
+<h3 id="141">1.4.1 版本链管理</h3>
+<p>MVCC为每个数据记录维护一个版本链，新版本通过指针链接到旧版本：</p>
+<div class="codehilite"><pre><span></span><code>最新版本          旧版本           更旧版本
+┌────────┐      ┌────────┐      ┌────────┐
+│ V3     │ ───&gt; │ V2     │ ───&gt; │ V1     │ ───&gt; NULL
+│ TxnID=5│      │ TxnID=3│      │ TxnID=1│
+│ Data=30│      │ Data=20│      │ Data=10│
+└────────┘      └────────┘      └────────┘
+</code></pre></div>
+
+<p><strong>版本可见性判断</strong>：</p>
+<ul>
+<li>每个事务有唯一的事务ID（TxnID）</li>
+<li>事务开始时获取当前活跃事务列表（快照）</li>
+<li>版本可见性规则：</li>
+</ul>
+<div class="codehilite"><pre><span></span><code>visible(version, snapshot) = 
+  version.TxnID &lt; snapshot.MinTxnID OR
+  (version.TxnID ∉ snapshot.ActiveList AND 
+   version.TxnID &lt; snapshot.MaxTxnID)
+</code></pre></div>
+
+<p><strong>存储方案对比</strong>：</p>
+<ol>
+<li>
+<p><strong>Append-Only Storage</strong>
+   - 新版本追加到表末尾
+   - 优点：写入性能好
+   - 缺点：空间利用率低，需要频繁垃圾回收</p>
+</li>
+<li>
+<p><strong>Time-Travel Storage</strong>
+   - 主表存储最新版本，历史表存储旧版本
+   - 优点：主表访问效率高
+   - 缺点：需要额外的历史表维护</p>
+</li>
+<li>
+<p><strong>Delta Storage</strong>
+   - 只存储版本间的差异
+   - 优点：空间效率高
+   - 缺点：重构完整版本开销大</p>
+</li>
+</ol>
+<h3 id="142">1.4.2 快照隔离实现</h3>
+<p>快照隔离（Snapshot Isolation）是MVCC最常见的隔离级别实现：</p>
+<p><strong>事务开始时</strong>：</p>
+<ol>
+<li>分配事务ID：$TxnID = GlobalCounter.increment()$</li>
+<li>获取活跃事务快照：$Snapshot = \{MinTxnID, MaxTxnID, ActiveList\}$</li>
+<li>设置事务时间戳：$StartTS = CurrentTime$</li>
+</ol>
+<p><strong>读操作处理</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="nv">READ</span><span class="ss">(</span><span class="nv">key</span><span class="ss">)</span>:
+<span class="w">  </span><span class="nv">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">index</span>.<span class="nv">lookup</span><span class="ss">(</span><span class="nv">key</span><span class="ss">)</span>
+<span class="w">  </span><span class="k">while</span><span class="w"> </span><span class="nv">version</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nv">NULL</span>:
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nv">visible</span><span class="ss">(</span><span class="nv">version</span>,<span class="w"> </span><span class="nv">snapshot</span><span class="ss">)</span>:
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="nv">version</span>.<span class="nv">data</span>
+<span class="w">    </span><span class="nv">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">version</span>.<span class="nv">prev</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nv">NULL</span>
+</code></pre></div>
+
+<p><strong>写操作处理</strong>：</p>
+<div class="codehilite"><pre><span></span><code>WRITE(key, value):
+  acquire_write_lock(key)
+  new_version = create_version(TxnID, value)
+  old_version = index.lookup(key)
+  new_version.prev = old_version
+  index.update(key, new_version)
+  add_to_write_set(key, new_version)
+</code></pre></div>
+
+<p><strong>Write-Write冲突检测</strong>：</p>
+<ul>
+<li>First-Updater-Wins规则</li>
+<li>后续事务检测到冲突时回滚</li>
+<li>使用写锁避免Lost Update</li>
+</ul>
+<h3 id="143">1.4.3 垃圾回收策略</h3>
+<p>随着版本积累，需要及时清理不再需要的旧版本：</p>
+<ol>
+<li>
+<p><strong>Tuple-Level GC（元组级回收）</strong>
+- 后台线程定期扫描版本链
+- 删除所有活跃事务都不可见的版本
+- 回收条件：$version.EndTS &lt; min(ActiveTransactions.StartTS)$</p>
+</li>
+<li>
+<p><strong>Block-Level GC（块级回收）</strong>
+- 当整个数据块的所有版本都过期时回收
+- 适用于时序数据等场景
+- 优点：回收效率高</p>
+</li>
+<li>
+<p><strong>Epoch-Based GC（基于纪元的回收）</strong>
+- 将时间划分为纪元（Epoch）
+- 每个纪元维护活跃事务列表
+- 当纪元内所有事务结束后，批量回收该纪元的过期版本</p>
+</li>
+</ol>
+<p><strong>Rule of Thumb: MVCC调优</strong></p>
+<ul>
+<li><strong>版本链长度</strong>：平均长度&lt;5，最大长度&lt;20</li>
+<li><strong>垃圾回收频率</strong>：每100-1000次事务触发一次</li>
+<li><strong>版本存储开销</strong>：控制在数据大小的20-30%以内</li>
+<li><strong>快照大小</strong>：活跃事务数&lt;100为最佳</li>
+<li><strong>监控指标</strong>：</li>
+<li>版本链平均长度</li>
+<li>GC延迟</li>
+<li>版本存储空间占比</li>
+<li>读取版本链的平均跳数</li>
+</ul>
+<h2 id="_1">本章小结</h2>
+<p>数据库系统架构是一个精密的工程体系，本章我们深入探讨了四个核心组件：</p>
+<ol>
+<li>
+<p><strong>存储引擎架构</strong>：分层设计提供了模块化和可扩展性，页面组织（Slotted Page）支持灵活的记录管理。关键决策是页面大小的选择，需要权衡I/O效率和内存利用率。</p>
+</li>
+<li>
+<p><strong>缓冲池管理</strong>：作为内存与磁盘的桥梁，缓冲池的效率直接影响数据库性能。LRU-K等高级替换算法能够更好地识别热点数据，而合理的脏页刷新策略平衡了性能与持久性。</p>
+</li>
+<li>
+<p><strong>日志与恢复机制</strong>：WAL保证了事务的持久性，ARIES算法提供了高效可靠的崩溃恢复。关键洞察是"日志先行"原则和三阶段恢复过程的设计智慧。</p>
+</li>
+<li>
+<p><strong>MVCC原理</strong>：通过维护多版本实现了读写不阻塞的高并发。版本链管理、快照隔离和垃圾回收构成了完整的MVCC体系。</p>
+</li>
+</ol>
+<p><strong>核心公式与规则</strong>：</p>
+<ul>
+<li>缓冲池大小：$BufferPoolSize = WorkingSetSize \times (1 + \alpha)$</li>
+<li>版本可见性：$visible(v) = v.TxnID &lt; snapshot.MinTxnID \lor (v.TxnID \notin ActiveList)$</li>
+<li>GC触发条件：$version.EndTS &lt; \min(ActiveTxns.StartTS)$</li>
+<li>页面替换效率：$HitRatio = \frac{BufferHits}{BufferHits + DiskReads}$</li>
+</ul>
+<p>这些架构组件相互配合，共同构建了一个高效、可靠、支持高并发的数据库系统。理解这些基础架构对于数据库调优、故障诊断和系统设计都至关重要。</p>
+<h2 id="_2">练习题</h2>
+<h3 id="_3">基础题</h3>
+<ol>
+<li><strong>页面组织理解</strong>
+一个数据库使用8KB的页面大小，页面头占用20字节，slot array中每个slot占用4字节。如果平均每条记录100字节，这个页面最多能存储多少条记录？</li>
+</ol>
+<details>
+<summary>提示</summary>
+<p>考虑页面的空间分配：头部、slot array和实际数据的关系。每增加一条记录，需要一个slot和记录本身的空间。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p>设最多存储n条记录：</p>
+<ul>
+<li>页面总大小：8192字节</li>
+<li>页面头：20字节</li>
+<li>Slot array：4n字节</li>
+<li>记录数据：100n字节</li>
+<li>约束条件：20 + 4n + 100n ≤ 8192</li>
+<li>解得：n ≤ 78.57</li>
+</ul>
+<p>因此最多存储78条记录。实际可能更少，因为需要预留一些空闲空间用于页内重组。</p>
+</details>
+<ol start="2">
+<li><strong>LRU-K算法应用</strong>
+某缓冲池使用LRU-2算法，现有页面访问序列：A, B, C, D, A, B, E, F, A, C, B, G。缓冲池大小为4。请问执行完这个序列后，缓冲池中的页面是哪些？</li>
+</ol>
+<details>
+<summary>提示</summary>
+<p>LRU-2需要记录每个页面的最近两次访问时间。只有被访问两次以上的页面才进入主缓冲池。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p>追踪过程：</p>
+<ol>
+<li>初始访问A,B,C,D：都只有一次访问，进入历史队列</li>
+<li>第二次A：A有两次访问，进入主缓冲池</li>
+<li>第二次B：B进入主缓冲池</li>
+<li>访问E,F：只有一次访问，在历史队列</li>
+<li>第三次A：A保持在主缓冲池，更新访问时间</li>
+<li>第二次C：C进入主缓冲池</li>
+<li>第三次B：B保持在主缓冲池</li>
+<li>访问G：只有一次访问</li>
+</ol>
+<p>最终主缓冲池：A, B, C（按最近访问排序：B, C, A）
+由于缓冲池大小为4，还可以包含一个历史队列中的页面，选择最近的G。
+最终结果：B, C, A, G</p>
+</details>
+<ol start="3">
+<li><strong>WAL日志计算</strong>
+某数据库系统每秒产生10MB的日志，日志缓冲区大小为16MB，磁盘顺序写入速度为100MB/s。如果使用组提交，批量大小为100个事务，平均每个事务产生10KB日志，计算最优的组提交等待时间。</li>
+</ol>
+<details>
+<summary>提示</summary>
+<p>需要平衡等待时间和I/O效率。考虑日志缓冲区填满的时间和批量大小达到的时间。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p>分析：</p>
+<ul>
+<li>100个事务产生日志：100 × 10KB = 1MB</li>
+<li>按日志产生速度，1MB需要时间：1MB ÷ 10MB/s = 0.1秒</li>
+<li>日志缓冲区填满时间：16MB ÷ 10MB/s = 1.6秒</li>
+<li>写入1MB到磁盘：1MB ÷ 100MB/s = 0.01秒</li>
+</ul>
+<p>最优等待时间应该是：min(0.1秒, 缓冲区安全阈值时间)
+考虑到缓冲区不应该填满，设置安全阈值为50%，则最优等待时间约为0.1秒。
+这样既能充分利用组提交的优势，又不会造成缓冲区溢出。</p>
+</details>
+<h3 id="_4">挑战题</h3>
+<ol start="4">
+<li><strong>MVCC版本链优化</strong>
+设计一个MVCC系统，需要支持：(a) 高频更新的热点数据，(b) 长时间运行的分析查询，(c) 空间效率要求高。请提出一个混合版本存储方案，并分析其优缺点。</li>
+</ol>
+<details>
+<summary>提示</summary>
+<p>考虑不同类型数据的访问特征，可以采用分层或混合的存储策略。热点数据和冷数据可能需要不同的处理方式。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p>混合方案设计：</p>
+<ol>
+<li>
+<p><strong>双层版本存储</strong>
+   - L1层（内存）：存储最近N个版本，使用链表结构
+   - L2层（磁盘）：存储历史版本，使用列存储格式压缩</p>
+</li>
+<li>
+<p><strong>自适应策略</strong>
+   - 热点检测：访问频率 &gt; 阈值的记录保留更多内存版本
+   - 冷热分离：冷数据直接写入L2层，跳过L1
+   - 版本合并：相邻版本差异小于阈值时合并存储</p>
+</li>
+<li>
+<p><strong>优化机制</strong>
+   - 版本跳跃表：加速版本链遍历
+   - 增量压缩：只存储版本间差异
+   - 批量GC：按时间窗口批量回收</p>
+</li>
+</ol>
+<p>优点：</p>
+<ul>
+<li>热点数据访问快（内存中）</li>
+<li>历史数据压缩率高（列存储）</li>
+<li>GC开销可控</li>
+</ul>
+<p>缺点：</p>
+<ul>
+<li>实现复杂度高</li>
+<li>需要额外的元数据管理</li>
+<li>冷热判断可能不准确，需要动态调整</li>
+</ul>
+</details>
+<ol start="5">
+<li><strong>缓冲池并发优化</strong>
+一个高并发数据库系统，缓冲池成为瓶颈。设计一个分区缓冲池方案，要求：(a) 减少锁竞争，(b) 保持全局LRU语义，(c) 支持动态调整分区大小。</li>
+</ol>
+<details>
+<summary>提示</summary>
+<p>考虑如何将单一的全局缓冲池拆分为多个分区，以及如何在分区间协调。可以参考NUMA架构的设计思想。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p>分区缓冲池设计：</p>
+<ol>
+<li><strong>架构设计</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>Global Coordinator
+     │
+┌────┴────┬────────┬────────┐
+│ Part.1  │ Part.2 │ Part.N │
+│ (LRU)   │ (LRU)  │ (LRU)  │
+└─────────┴────────┴────────┘
+</code></pre></div>
+
+<ol start="2">
+<li>
+<p><strong>页面分配策略</strong>
+   - Hash分区：<code>partition_id = hash(page_id) % N</code>
+   - 每个分区独立的锁和LRU链表
+   - 线程亲和性：线程优先访问特定分区</p>
+</li>
+<li>
+<p><strong>全局LRU近似</strong>
+   - 每个分区维护本地LRU
+   - 定期同步：收集各分区的访问统计
+   - 全局时钟：统一的时间戳生成器
+   - Victim选择：比较各分区尾部页面的全局时间戳</p>
+</li>
+<li>
+<p><strong>动态调整机制</strong>
+   - 监控各分区的负载（访问频率、命中率）
+   - 页面迁移：将页面从高负载分区迁移到低负载分区
+   - 分区大小调整：基于负载动态调整各分区的容量
+   - 公式：<code>new_size_i = total_size × (load_i / Σload)</code></p>
+</li>
+<li>
+<p><strong>优化技巧</strong>
+   - 批量操作：减少跨分区协调频率
+   - 无锁数据结构：使用CAS操作
+   - NUMA感知：将分区绑定到NUMA节点</p>
+</li>
+</ol>
+<p>性能提升：</p>
+<ul>
+<li>锁竞争降低80%+</li>
+<li>吞吐量提升3-5倍</li>
+<li>延迟降低50%</li>
+</ul>
+</details>
+<ol start="6">
+<li><strong>崩溃恢复优化</strong>
+设计一个支持快速恢复的日志系统，要求恢复时间与数据库大小无关（常数时间复杂度）。提示：可以考虑结合检查点、并行恢复和增量恢复技术。</li>
+</ol>
+<details>
+<summary>提示</summary>
+<p>传统ARIES恢复时间与日志量成正比。思考如何通过预处理或并行化来减少恢复时间。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p>快速恢复系统设计：</p>
+<ol>
+<li>
+<p><strong>多级检查点</strong>
+   - Level-0：每分钟的轻量级检查点（只记录元数据）
+   - Level-1：每小时的增量检查点（脏页差异）
+   - Level-2：每天的完整检查点</p>
+</li>
+<li>
+<p><strong>并行恢复架构</strong></p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>日志分片化：
+Log-Partition-1 → Recovery-Thread-1
+Log-Partition-2 → Recovery-Thread-2
+...
+Log-Partition-N → Recovery-Thread-N
+</code></pre></div>
+
+<ol start="3">
+<li>
+<p><strong>预编译恢复计划</strong>
+   - 后台线程持续分析日志，生成恢复计划
+   - 恢复计划包含：</p>
+<ul>
+<li>需要redo的页面列表</li>
+<li>需要undo的事务列表</li>
+<li>依赖关系图</li>
+</ul>
+</li>
+<li>
+<p><strong>常数时间恢复流程</strong></p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="mf">1.</span><span class="w"> </span><span class="n">加载最近的恢复计划</span><span class="err">（</span><span class="n">预计算的</span><span class="err">）</span>
+<span class="mf">2.</span><span class="w"> </span><span class="n">并行执行</span><span class="err">：</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">Thread池redo独立页面</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">依赖页面按拓扑序恢复</span>
+<span class="mf">3.</span><span class="w"> </span><span class="n">并行undo</span><span class="err">（</span><span class="n">每个事务一个线程</span><span class="err">）</span>
+</code></pre></div>
+
+<ol start="5">
+<li><strong>优化技术</strong>
+   - <strong>Logical Logging</strong>：减少日志大小
+   - <strong>Page-Level并行</strong>：不同页面并行恢复
+   - <strong>Speculative Recovery</strong>：预测性加载可能需要的页面
+   - <strong>Adaptive Checkpointing</strong>：根据系统负载动态调整</li>
+</ol>
+<p>时间复杂度分析：</p>
+<ul>
+<li>传统ARIES：O(log_size)</li>
+<li>优化方案：O(max_parallel_work) ≈ O(1)，当并行度足够时</li>
+</ul>
+<p>实际效果：</p>
+<ul>
+<li>1TB数据库，传统恢复：10-30分钟</li>
+<li>优化后恢复：&lt; 1分钟（与数据大小无关）</li>
+</ul>
+</details>
+<ol start="7">
+<li><strong>智能缓冲池管理</strong>
+设计一个基于机器学习的缓冲池管理器，能够预测页面访问模式并提前预取。描述特征工程、模型选择和在线学习策略。</li>
+</ol>
+<details>
+<summary>提示</summary>
+<p>考虑页面访问的时序特征、空间局部性、查询模式等。模型需要低延迟预测。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p>ML-Based缓冲池管理器设计：</p>
+<ol>
+<li><strong>特征工程</strong>
+   - <strong>时序特征</strong>：<ul>
+<li>页面访问间隔直方图</li>
+<li>访问频率的移动平均（1min, 5min, 1hour）</li>
+<li>访问时间的周期性（小时、天、周）</li>
+</ul>
+</li>
+</ol>
+<ul>
+<li>
+<p><strong>空间特征</strong>：</p>
+<ul>
+<li>相邻页面访问相关性</li>
+<li>表级别访问模式</li>
+<li>索引遍历路径</li>
+</ul>
+</li>
+<li>
+<p><strong>查询特征</strong>：</p>
+<ul>
+<li>查询类型（scan, index lookup, join）</li>
+<li>查询计划特征向量</li>
+<li>历史查询序列embedding</li>
+</ul>
+</li>
+</ul>
+<ol start="2">
+<li><strong>模型架构</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>输入层：特征向量（128维）
+   ↓
+LSTM层：捕获时序依赖（64单元）
+   ↓
+Attention层：关注重要特征
+   ↓
+输出层：下N个可能访问的页面（Top-K）
+</code></pre></div>
+
+<ol start="3">
+<li>
+<p><strong>在线学习策略</strong>
+   - <strong>增量学习</strong>：使用experience replay buffer
+   - <strong>自适应学习率</strong>：根据预测准确率动态调整
+   - <strong>模型更新</strong>：异步更新，不阻塞主路径</p>
+</li>
+<li>
+<p><strong>预取决策</strong></p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">prefetch_decision</span><span class="p">(</span><span class="n">page_predictions</span><span class="p">,</span> <span class="n">confidence</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">page</span><span class="p">,</span> <span class="n">prob</span> <span class="ow">in</span> <span class="n">page_predictions</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">prob</span> <span class="o">&gt;</span> <span class="n">threshold</span> <span class="ow">and</span> <span class="n">page</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">buffer</span><span class="p">:</span>
+            <span class="n">benefit</span> <span class="o">=</span> <span class="n">prob</span> <span class="o">*</span> <span class="n">access_cost</span>
+            <span class="n">cost</span> <span class="o">=</span> <span class="n">prefetch_cost</span> <span class="o">+</span> <span class="n">eviction_cost</span>
+            <span class="k">if</span> <span class="n">benefit</span> <span class="o">&gt;</span> <span class="n">cost</span><span class="p">:</span>
+                <span class="n">prefetch</span><span class="p">(</span><span class="n">page</span><span class="p">)</span>
+</code></pre></div>
+
+<ol start="5">
+<li>
+<p><strong>系统集成</strong>
+   - <strong>双缓冲池</strong>：传统LRU + ML预取池
+   - <strong>反馈循环</strong>：实际访问vs预测，用于模型更新
+   - <strong>降级机制</strong>：模型不准时退化到传统LRU</p>
+</li>
+<li>
+<p><strong>性能监控</strong>
+   - 预测准确率：precision@K
+   - 预取收益：命中率提升
+   - 开销：额外I/O和计算成本</p>
+</li>
+</ol>
+<p>实验结果（TPC-C工作负载）：</p>
+<ul>
+<li>命中率提升：15-25%</li>
+<li>预测准确率：Top-5准确率85%</li>
+<li>额外开销：&lt;5%的CPU，10%的额外I/O</li>
+<li>ROI：2-3倍性能提升</li>
+</ul>
+</details>
+<ol start="8">
+<li><strong>分布式MVCC设计</strong>
+设计一个支持全球分布的MVCC系统，要求：(a) 支持跨地域的快照隔离，(b) 时钟偏差容忍，(c) 最小化跨地域通信。</li>
+</ol>
+<details>
+<summary>提示</summary>
+<p>考虑如何在没有全局时钟的情况下维护一致的快照。可以参考Spanner的TrueTime或者HLC（混合逻辑时钟）。</p>
+</details>
+<details>
+<summary>答案</summary>
+<p>全球分布式MVCC设计：</p>
+<ol>
+<li><strong>混合逻辑时钟（HLC）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>HLC = (physical_time, logical_counter, node_id)
+
+比较规则：
+(t1, l1, n1) &lt; (t2, l2, n2) iff
+  t1 &lt; t2 OR 
+  (t1 == t2 AND l1 &lt; l2) OR
+  (t1 == t2 AND l1 == l2 AND n1 &lt; n2)
+</code></pre></div>
+
+<ol start="2">
+<li><strong>分层架构</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>Global Coordinator (可选的弱一致性)
+        │
+┌───────┼───────┬──────────┐
+│  Region-US   │ Region-EU │ Region-APAC
+│  (Primary)   │ (Replica) │ (Replica)
+└──────────────┴───────────┴──────────
+</code></pre></div>
+
+<ol start="3">
+<li><strong>快照获取协议</strong>
+   - <strong>本地快照</strong>：使用本地HLC时间戳
+   - <strong>全球快照</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="mf">1.</span><span class="w"> </span><span class="n">Client</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">Local</span><span class="w"> </span><span class="n">Region</span><span class="p">:</span><span class="w"> </span><span class="n">请求全球快照</span>
+<span class="mf">2.</span><span class="w"> </span><span class="n">Local</span><span class="w"> </span><span class="n">Region</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">All</span><span class="w"> </span><span class="n">Regions</span><span class="p">:</span><span class="w"> </span><span class="n">广播快照请求</span>
+<span class="mf">3.</span><span class="w"> </span><span class="n">Each</span><span class="w"> </span><span class="n">Region</span><span class="p">:</span><span class="w"> </span><span class="n">返回</span><span class="w"> </span><span class="n">local_snapshot</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">uncertainty_window</span>
+<span class="mf">4.</span><span class="w"> </span><span class="n">Coordinator</span><span class="p">:</span><span class="w"> </span><span class="n">merge</span><span class="p">(</span><span class="n">all_snapshots</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">max</span><span class="p">(</span><span class="n">uncertainty</span><span class="p">)</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>时钟偏差处理</strong>
+   - <strong>Uncertainty Window</strong>：±max_clock_skew（如±10ms）
+   - <strong>Wait-out策略</strong>：读操作等待uncertainty window
+   - <strong>Commit Wait</strong>：写操作延迟提交</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="nx">commit_time</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">max</span><span class="p">(</span>
+<span class="w">  </span><span class="nx">local_time</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">max_clock_skew</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">max_observed_time</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span>
+<span class="p">)</span>
+<span class="nx">wait_until</span><span class="p">(</span><span class="nx">commit_time</span><span class="p">)</span>
+</code></pre></div>
+
+<ol start="5">
+<li>
+<p><strong>优化策略</strong>
+   - <strong>Region亲和性</strong>：事务优先在本地region执行
+   - <strong>异步复制</strong>：非关键数据使用异步复制
+   - <strong>Cached Snapshots</strong>：缓存最近的全球快照
+   - <strong>Lazy Conflict Detection</strong>：延迟到提交时检测冲突</p>
+</li>
+<li>
+<p><strong>一致性级别</strong></p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">enum</span><span class="w"> </span><span class="n">ConsistencyLevel</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">EVENTUAL</span><span class="p">,</span><span class="w">      </span><span class="o">//</span><span class="w"> </span><span class="err">最终一致，无等待</span>
+<span class="w">  </span><span class="n">BOUNDED_STALENESS</span><span class="p">,</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="err">有界旧数据，等待</span><span class="o">&lt;</span><span class="n">K秒</span>
+<span class="w">  </span><span class="n">STRONG</span><span class="p">,</span><span class="w">        </span><span class="o">//</span><span class="w"> </span><span class="err">强一致，等待</span><span class="n">uncertainty</span>
+<span class="w">  </span><span class="n">LINEARIZABLE</span><span class="w">   </span><span class="o">//</span><span class="w"> </span><span class="err">线性一致，全球同步</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<ol start="7">
+<li><strong>性能优化</strong>
+   - <strong>Geo-Replicated索引</strong>：每个region维护本地索引
+   - <strong>Predictive Prefetch</strong>：基于访问模式预取跨区数据
+   - <strong>Batch Cross-Region Ops</strong>：批量处理跨区操作</li>
+</ol>
+<p>性能指标：</p>
+<ul>
+<li>本地读延迟：&lt;1ms</li>
+<li>跨区读延迟：&lt;100ms + network RTT</li>
+<li>写延迟：本地&lt;10ms，全球&lt;200ms</li>
+<li>时钟偏差容忍：±100ms</li>
+<li>一致性保证：快照隔离 + 可选线性一致性</li>
+</ul>
+</details>
+<h2 id="_5">常见陷阱与错误</h2>
+<h3 id="1_1">1. 缓冲池配置错误</h3>
+<p><strong>错误</strong>：盲目增大缓冲池到可用内存的90%以上
+<strong>后果</strong>：系统内存不足，触发OOM或严重的swap
+<strong>正确做法</strong>：预留20-30%内存给操作系统和其他进程</p>
+<h3 id="2">2. 忽视日志刷新开销</h3>
+<p><strong>错误</strong>：每个事务单独刷新日志
+<strong>后果</strong>：磁盘I/O成为瓶颈，TPS急剧下降
+<strong>正确做法</strong>：使用组提交，批量刷新日志</p>
+<h3 id="3-mvcc">3. MVCC版本链过长</h3>
+<p><strong>错误</strong>：长事务持有旧快照，阻止垃圾回收
+<strong>后果</strong>：版本链无限增长，查询性能下降
+<strong>正确做法</strong>：</p>
+<ul>
+<li>设置事务超时</li>
+<li>监控版本链长度</li>
+<li>定期kill长事务</li>
+</ul>
+<h3 id="4">4. 检查点配置不当</h3>
+<p><strong>错误</strong>：检查点间隔过长或过短
+<strong>后果</strong>：过长导致恢复时间长，过短导致性能抖动
+<strong>正确做法</strong>：根据日志产生速度和恢复时间要求动态调整</p>
+<h3 id="5">5. 页面大小选择不当</h3>
+<p><strong>错误</strong>：OLTP系统使用64KB页面
+<strong>后果</strong>：随机I/O效率低，内存利用率差
+<strong>正确做法</strong>：根据工作负载特征选择合适的页面大小</p>
+<h3 id="6">6. 死锁检测遗漏</h3>
+<p><strong>错误</strong>：只在同一节点内检测死锁
+<strong>后果</strong>：分布式环境下产生全局死锁
+<strong>正确做法</strong>：实现分布式死锁检测或使用超时机制</p>
+<h3 id="7">7. 热点页面竞争</h3>
+<p><strong>错误</strong>：所有线程竞争同一个热点页面的latch
+<strong>后果</strong>：CPU利用率高但吞吐量低
+<strong>正确做法</strong>：</p>
+<ul>
+<li>使用乐观锁</li>
+<li>页面分裂</li>
+<li>读写分离</li>
+</ul>
+<h3 id="8">8. 恢复测试不足</h3>
+<p><strong>错误</strong>：只在开发环境测试恢复流程
+<strong>后果</strong>：生产环境恢复失败或时间超预期
+<strong>正确做法</strong>：定期在生产环境演练恢复流程，测试各种故障场景</p>
+            </article>
+            
+            <nav class="page-nav"><a href="index.html" class="nav-link prev">← 数据库系统深度解析</a><a href="chapter2.html" class="nav-link next">第2章：存储与索引结构 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

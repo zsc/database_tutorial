@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第8章：分布式查询处理</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <nav class="tree-nav" role="tree">
+                    <div class="tree-item " >
+                        <a href="index.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">数据库系统深度解析</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter1.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第1章：数据库系统架构</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter2.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第2章：存储与索引结构</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter3.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第3章：查询处理与优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter4.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第4章：事务处理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter5.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第5章：并发控制</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter6.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第6章：分布式基础</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter7.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第7章：分布式事务</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item active" >
+                        <a href="chapter8.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第8章：分布式查询处理</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter9.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第9章：NoSQL数据库</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter10.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第10章：内存数据库</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter11.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第11章：向量数据库与相似性搜索</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="chapter12.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">第12章：机器学习工作负载优化</span>
+                        </a>
+                    </div>
+                
+                    <div class="tree-item " >
+                        <a href="CLAUDE.html" class="tree-link">
+                            <span class="tree-icon">📄</span>
+                            <span class="tree-title">Untitled</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="8">第8章：分布式查询处理</h1>
+<h2 id="_1">章节导航</h2>
+<p>本章深入探讨分布式数据库系统中的查询处理机制。分布式查询处理是实现高性能、可扩展数据库系统的核心技术。我们将学习如何将单机查询计划转换为分布式执行计划，如何优化网络传输和数据局部性，以及如何实现弹性和容错的查询执行。对于AI科学家而言，这些技术对于处理大规模数据集和实现高效的分布式机器学习训练至关重要。</p>
+<h2 id="81">8.1 分布式查询处理概述</h2>
+<h3 id="811">8.1.1 核心挑战</h3>
+<p>分布式查询处理面临的主要挑战包括：</p>
+<ol>
+<li>
+<p><strong>数据分片与定位</strong>：数据分布在多个节点上，需要高效定位相关数据
+   - 分片元数据管理：维护数据分布的全局视图
+   - 分片键选择：影响查询路由和负载均衡
+   - 动态分片：应对数据增长和热点变化
+   - 跨分片事务：保证ACID特性的复杂性</p>
+</li>
+<li>
+<p><strong>网络开销</strong>：节点间通信成本远高于本地内存访问
+   - 延迟差异：本地内存访问约100ns，网络RTT约0.5-1ms（差距10000倍）
+   - 带宽限制：千兆网络理论上限125MB/s，远低于内存带宽（&gt;50GB/s）
+   - 序列化开销：数据在网络传输前后的编解码成本
+   - TCP/IP协议栈开销：包括拥塞控制、重传等机制</p>
+</li>
+<li>
+<p><strong>并行度控制</strong>：需要平衡并行执行的收益与协调开销
+   - Amdahl定律限制：串行部分成为瓶颈
+   - 协调成本：随并行度增加呈超线性增长
+   - 资源竞争：CPU、内存、网络、磁盘的多维度竞争
+   - 任务粒度：过细增加调度开销，过粗降低并行效率</p>
+</li>
+<li>
+<p><strong>倾斜处理</strong>：数据和计算倾斜会严重影响性能
+   - 数据倾斜：某些分区数据量远超平均值（如热门商品、大V用户）
+   - 计算倾斜：某些数据处理时间更长（如复杂文本处理）
+   - 时间倾斜：不同时间段的负载差异（如促销活动期间）
+   - 空间倾斜：地理分布不均（如一线城市数据集中）</p>
+</li>
+<li>
+<p><strong>容错性</strong>：长时间运行的查询需要处理节点故障
+   - MTBF考虑：1000节点集群，单机MTBF=1年，则集群日均故障约3次
+   - 部分失败：需要区分暂时性故障和永久性故障
+   - 级联故障：一个节点故障可能引发连锁反应
+   - 恢复成本：重新执行vs增量恢复的权衡</p>
+</li>
+</ol>
+<h3 id="812">8.1.2 分布式查询处理架构</h3>
+<div class="codehilite"><pre><span></span><code>┌─────────────────────────────────────────┐
+│           查询协调器 (Coordinator)        │
+│  ┌─────────────────────────────────┐    │
+│  │     查询解析器 (Parser)          │    │
+│  └─────────────────────────────────┘    │
+│  ┌─────────────────────────────────┐    │
+│  │   分布式优化器 (Optimizer)       │    │
+│  └─────────────────────────────────┘    │
+│  ┌─────────────────────────────────┐    │
+│  │   执行计划生成器 (Planner)       │    │
+│  └─────────────────────────────────┘    │
+└─────────────────────────────────────────┘
+                    │
+        ┌───────────┼───────────┐
+        ▼           ▼           ▼
+┌─────────────┐ ┌─────────────┐ ┌─────────────┐
+│   节点 1    │ │   节点 2    │ │   节点 3    │
+│ ┌─────────┐ │ │ ┌─────────┐ │ │ ┌─────────┐ │
+│ │执行引擎 │ │ │ │执行引擎 │ │ │ │执行引擎 │ │
+│ └─────────┘ │ │ └─────────┘ │ │ └─────────┘ │
+│ ┌─────────┐ │ │ ┌─────────┐ │ │ ┌─────────┐ │
+│ │本地存储 │ │ │ │本地存储 │ │ │ │本地存储 │ │
+│ └─────────┘ │ │ └─────────┘ │ │ └─────────┘ │
+└─────────────┘ └─────────────┘ └─────────────┘
+</code></pre></div>
+
+<h3 id="813">8.1.3 查询生命周期</h3>
+<p>分布式查询的完整生命周期包含多个精心设计的阶段：</p>
+<ol>
+<li>
+<p><strong>查询接收（Query Reception）</strong>
+   - 协调器接收客户端查询请求
+   - 会话管理：维护客户端连接和上下文
+   - 负载均衡：多协调器场景下的请求分发
+   - 查询排队：基于优先级和资源的调度</p>
+</li>
+<li>
+<p><strong>解析与验证（Parsing &amp; Validation）</strong>
+   - 词法分析：将SQL文本转换为token流
+   - 语法分析：构建抽象语法树（AST）
+   - 语义检查：验证表、列存在性，类型兼容性
+   - 权限验证：检查用户访问权限
+   - 视图展开：将视图引用替换为基表查询</p>
+</li>
+<li>
+<p><strong>逻辑优化（Logical Optimization）</strong>
+   - 谓词下推：将过滤条件尽早应用
+   - 投影下推：只传输需要的列
+   - 子查询去关联：转换为Join操作
+   - 常量折叠：预计算常量表达式
+   - 等价变换：如 <code>(A JOIN B) JOIN C</code> → <code>A JOIN (B JOIN C)</code></p>
+</li>
+<li>
+<p><strong>物理优化（Physical Optimization）</strong>
+   - 代价估算：基于统计信息估算不同计划的成本
+   - Join顺序选择：使用动态规划或贪心算法
+   - 算子选择：Hash Join vs Sort-Merge Join vs Nested Loop
+   - 并行策略：确定数据分区和并行度
+   - 物化点选择：决定中间结果的存储策略</p>
+</li>
+<li>
+<p><strong>任务分发（Task Distribution）</strong>
+   - 执行计划分段：将DAG切分为可并行的stage
+   - 任务调度：分配任务到具体执行节点
+   - 代码生成：可选的JIT编译优化
+   - 资源预留：CPU、内存、网络带宽的预分配
+   - 依赖管理：确保任务按正确顺序执行</p>
+</li>
+<li>
+<p><strong>并行执行（Parallel Execution）</strong>
+   - 数据扫描：并行读取本地分区数据
+   - 流水线处理：算子间的数据流动
+   - 背压控制：防止快速生产者压垮慢速消费者
+   - 内存管理：溢出到磁盘的策略
+   - 执行监控：收集运行时统计信息</p>
+</li>
+<li>
+<p><strong>结果汇总（Result Aggregation）</strong>
+   - 部分结果收集：从各节点获取中间结果
+   - 全局聚合：合并部分聚合结果
+   - 排序合并：多路归并已排序的结果
+   - 去重处理：分布式环境下的DISTINCT操作
+   - 限制处理：实现LIMIT和OFFSET</p>
+</li>
+<li>
+<p><strong>返回结果（Result Delivery）</strong>
+   - 结果缓冲：控制结果集大小
+   - 游标管理：支持大结果集的分批获取
+   - 格式转换：根据客户端协议序列化
+   - 压缩传输：减少网络传输量
+   - 错误处理：异常情况的优雅降级</p>
+</li>
+</ol>
+<h2 id="82">8.2 查询计划分布式执行</h2>
+<h3 id="821">8.2.1 执行计划分解</h3>
+<p>分布式查询优化器需要将逻辑查询计划转换为可以在多个节点上执行的物理计划。这个过程涉及复杂的优化决策和权衡：</p>
+<p><strong>执行计划分解原则</strong></p>
+<ol>
+<li><strong>最大化并行度</strong>：识别可并行执行的操作</li>
+<li><strong>最小化数据移动</strong>：优先本地计算</li>
+<li><strong>负载均衡</strong>：避免某些节点成为瓶颈</li>
+<li><strong>资源感知</strong>：考虑各节点的CPU、内存、网络能力</li>
+<li><strong>容错友好</strong>：易于恢复和重试的任务划分</li>
+</ol>
+<p><strong>算子下推（Operator Pushdown）</strong></p>
+<p>算子下推是分布式查询优化的核心技术，通过将计算移动到数据所在位置来减少网络传输：</p>
+<div class="codehilite"><pre><span></span><code>原始计划：
+    PROJECT(name, age)
+         │
+    FILTER(age &gt; 30)
+         │
+    SCAN(users)
+
+优化后（filter下推）：
+    PROJECT(name, age)
+         │
+    SCAN(users, filter: age &gt; 30)
+</code></pre></div>
+
+<p><strong>分区感知的算子放置</strong></p>
+<p>智能的算子放置策略需要深入理解数据分区特性：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">场景</span><span class="mh">1</span><span class="err">：相同分区键的</span><span class="n">Join</span><span class="err">（</span><span class="n">Collocated</span><span class="w"> </span><span class="n">Join</span><span class="err">）</span>
+<span class="n">Hash</span><span class="w"> </span><span class="n">Join</span><span class="w"> </span><span class="n">on</span><span class="w"> </span><span class="nl">user_id:</span>
+<span class="w">    </span><span class="nl">Node1:</span><span class="w"> </span><span class="n">users</span><span class="p">(</span><span class="nl">user_id:</span><span class="w"> </span><span class="mh">1</span><span class="o">-</span><span class="mh">1000</span><span class="p">)</span><span class="w">  </span><span class="err">⋈</span><span class="w">  </span><span class="n">orders</span><span class="p">(</span><span class="nl">user_id:</span><span class="w"> </span><span class="mh">1</span><span class="o">-</span><span class="mh">1000</span><span class="p">)</span>
+<span class="w">    </span><span class="nl">Node2:</span><span class="w"> </span><span class="n">users</span><span class="p">(</span><span class="nl">user_id:</span><span class="w"> </span><span class="mh">1001</span><span class="o">-</span><span class="mh">2000</span><span class="p">)</span><span class="w"> </span><span class="err">⋈</span><span class="w"> </span><span class="n">orders</span><span class="p">(</span><span class="nl">user_id:</span><span class="w"> </span><span class="mh">1001</span><span class="o">-</span><span class="mh">2000</span><span class="p">)</span>
+<span class="w">    </span><span class="err">优势：零数据移动，完全本地执行</span>
+
+<span class="err">场景</span><span class="mh">2</span><span class="err">：不同分区键的</span><span class="n">Join</span><span class="err">（</span><span class="n">Shuffle</span><span class="w"> </span><span class="n">Join</span><span class="err">）</span>
+<span class="n">Join</span><span class="w"> </span><span class="n">on</span><span class="w"> </span><span class="n">product_id</span><span class="w"> </span><span class="p">(</span><span class="n">users按user_id分区</span><span class="err">，</span><span class="n">products按product_id分区</span><span class="p">)</span><span class="o">:</span>
+<span class="w">    </span><span class="err">需要重分区：将</span><span class="n">users按product_id重新分布</span>
+<span class="w">    </span><span class="err">或者广播：将小表</span><span class="n">products广播到所有节点</span>
+
+<span class="err">场景</span><span class="mh">3</span><span class="err">：复合分区的</span><span class="n">Join</span>
+<span class="n">users按</span><span class="p">(</span><span class="n">region</span><span class="p">,</span><span class="w"> </span><span class="n">user_id</span><span class="p">)</span><span class="err">分区，</span><span class="n">orders按</span><span class="p">(</span><span class="n">region</span><span class="p">,</span><span class="w"> </span><span class="n">order_id</span><span class="p">)</span><span class="err">分区：</span>
+<span class="w">    </span><span class="err">可以在</span><span class="n">region级别本地化</span><span class="err">，只需在</span><span class="n">region内部shuffle</span>
+</code></pre></div>
+
+<p><strong>分区放置的代价模型</strong></p>
+<div class="codehilite"><pre><span></span><code>Cost(operator_placement) = 
+    Data_Movement_Cost +     // 数据传输成本
+    Computation_Cost +        // 计算成本  
+    Coordination_Cost +       // 协调成本
+    Memory_Pressure_Cost     // 内存压力成本
+
+其中：
+Data_Movement_Cost = Σ(data_size × network_cost × hop_count)
+Computation_Cost = Σ(row_count × per_row_cost × cpu_factor)
+Coordination_Cost = num_nodes × sync_overhead
+Memory_Pressure_Cost = spill_probability × disk_io_cost
+</code></pre></div>
+
+<h3 id="822">8.2.2 数据交换算子</h3>
+<p>分布式查询需要特殊的数据交换算子来协调节点间的数据传输。这些算子是分布式执行的基础构建块：</p>
+<ol>
+<li><strong>Exchange算子详解</strong></li>
+</ol>
+<ul>
+<li><strong>Gather（汇集）</strong></li>
+<li>功能：将所有节点的数据收集到单个节点（通常是协调器）</li>
+<li>适用场景：最终结果返回、全局排序、单点聚合</li>
+<li>性能特点：成为性能瓶颈，尤其在大结果集时</li>
+<li>
+<p>优化策略：分批gather、压缩传输、限制结果集大小</p>
+</li>
+<li>
+<p><strong>Repartition（重分区）</strong></p>
+</li>
+<li>功能：根据新的分区键重新分布数据</li>
+<li>实现方式：Hash分区、Range分区、Round-robin分区</li>
+<li>适用场景：不同分区键的Join、GROUP BY操作</li>
+<li>成本分析：O(N)的网络传输，N为数据总量</li>
+<li>
+<p>倾斜处理：动态调整分区边界、二级分区</p>
+</li>
+<li>
+<p><strong>Broadcast（广播）</strong></p>
+</li>
+<li>功能：将数据复制到所有节点</li>
+<li>适用条件：小表（&lt;100MB）、高重用率数据</li>
+<li>传输模式：点对点、树形广播、P2P协议</li>
+<li>内存管理：本地缓存、共享内存池</li>
+<li>
+<p>成本计算：O(M × N)，M为数据量，N为节点数</p>
+</li>
+<li>
+<p><strong>Merge（归并）</strong></p>
+</li>
+<li>功能：有序合并多个已排序的数据流</li>
+<li>算法实现：多路归并、优先队列、败者树</li>
+<li>适用场景：全局排序、ORDER BY、有序Join</li>
+<li>内存需求：O(K)，K为归并路数</li>
+<li>性能优化：预读取、批量处理、并行归并</li>
+</ul>
+<ol start="2">
+<li><strong>Exchange算子选择策略</strong></li>
+</ol>
+<p>选择合适的Exchange算子需要综合考虑多个因素：</p>
+<div class="codehilite"><pre><span></span><code>决策树：
+首先判断：是否已经按Join键分区？
+├─ 是 → Local Join（最优）
+└─ 否 → 判断表大小比例
+      ├─ 比例 &gt; 100:1 → Broadcast Join
+      ├─ 比例 10:1 - 100:1 → 考虑网络带宽
+      │   ├─ 带宽充足 → Broadcast Join
+      │   └─ 带宽受限 → Repartition Join
+      └─ 比例 &lt; 10:1 → Repartition Join
+
+具体策略：
+
+1. 小表与大表Join（Broadcast Join）：
+   条件：size(small_table) &lt; broadcast_threshold (default: 10MB)
+   执行：Broadcast(small_table) ⋈ Partitioned(large_table)
+   优点：大表无需移动，本地化执行
+   缺点：广播表占用每个节点内存
+
+2. 两个大表Join（相同分区键）：
+   条件：partition_key(table1) == partition_key(table2) == join_key
+   执行：Local_Join(table1_partition, table2_partition)
+   优点：零网络开销，最高效率
+   限制：需要提前规划分区策略
+
+3. 两个大表Join（不同分区键）：
+   执行：Repartition(table1, join_key) ⋈ Repartition(table2, join_key)
+   优化：如果一个表已按join_key分区，只重分区另一个
+   成本：O(|table1| + |table2|) 网络传输
+
+4. 多表Join的策略：
+   <span class="k">-</span> 星型模式：广播所有维度表，事实表保持分区
+   <span class="k">-</span> 链式Join：按Join顺序逐步重分区
+   <span class="k">-</span> 混合策略：广播小表，重分区大表
+</code></pre></div>
+
+<h3 id="823-join">8.2.3 分布式Join算法</h3>
+<p>分布式Join是分布式查询处理中最复杂的操作之一。不同的Join算法适用于不同的数据特征和系统环境：</p>
+<ol>
+<li><strong>Broadcast Join（广播Join）</strong></li>
+</ol>
+<p>适用于小表与大表连接，是最常用的分布式Join算法：</p>
+<div class="codehilite"><pre><span></span><code>算法详细流程：
+
+阶段1：决策阶段
+
+<span class="k">-</span> 收集两表的统计信息（行数、大小、NDV）
+<span class="k">-</span> 识别小表：if (size &lt; broadcast_threshold &amp;&amp; rows &lt; row_threshold)
+<span class="k">-</span> 估算广播成本 vs 重分区成本
+
+阶段2：广播阶段
+
+<span class="k">-</span> 协调器读取小表数据
+<span class="k">-</span> 选择广播策略：
+  <span class="k">*</span> 单点广播：协调器直接发送到所有节点
+  <span class="k">*</span> 树形广播：使用二叉树或多叉树拓扑
+  <span class="k">*</span> P2P广播：节点间互相传输（BitTorrent模式）
+<span class="k">-</span> 数据传输优化：压缩、序列化、批量传输
+
+阶段3：本地Join阶段
+
+<span class="k">-</span> 每个节点构建Hash表（对广播的小表）
+<span class="k">-</span> 扫描本地大表分区
+<span class="k">-</span> 探测Hash表完成Join
+<span class="k">-</span> 输出结果到下一个算子
+
+代价模型：
+Cost = Network_Cost + Computation_Cost + Memory_Cost
+其中：
+  Network_Cost = size(small_table) × (num_nodes - 1) × network_rate
+  Computation_Cost = (build_hash_cost + probe_cost) × num_nodes
+  Memory_Cost = size(small_table) × num_nodes
+
+优化技巧：
+
+1. 运行时判断：动态检测实际表大小
+2. 压缩传输：使用LZ4或Snappy压缩
+3. 内存管理：共享广播表避免重复
+4. 延迟物化：流式处理避免全量缓存
+</code></pre></div>
+
+<ol start="2">
+<li><strong>Partitioned Hash Join（分区哈希Join）</strong></li>
+</ol>
+<p>适用于两个大表连接，是处理大规模数据的标准方法：</p>
+<div class="codehilite"><pre><span></span><code><span class="n">算法详细实现</span><span class="err">：</span>
+
+<span class="n">阶段1</span><span class="err">：</span><span class="n">分区决策</span>
+
+<span class="o">-</span><span class="w"> </span><span class="n">确定分区数</span><span class="err">：</span><span class="n">num_partitions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">max</span><span class="p">(</span><span class="n">num_nodes</span><span class="p">,</span><span class="w"> </span><span class="err">⌈</span><span class="n">data_size</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">partition_size</span><span class="err">⌉</span><span class="p">)</span>
+<span class="o">-</span><span class="w"> </span><span class="n">选择分区函数</span><span class="err">：</span><span class="n">hash</span><span class="p">(</span><span class="n">join_key</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">num_partitions</span>
+<span class="o">-</span><span class="w"> </span><span class="n">考虑倾斜</span><span class="err">：</span><span class="n">使用多级hash或范围分区</span>
+
+<span class="n">阶段2</span><span class="err">：</span><span class="n">数据Shuffle</span>
+<span class="n">对于每个节点</span><span class="err">：</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="k">row</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nl">local_data</span><span class="p">:</span>
+<span class="w">    </span><span class="n">partition_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hash</span><span class="p">(</span><span class="k">row</span><span class="p">.</span><span class="n">join_key</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">num_partitions</span>
+<span class="w">    </span><span class="n">target_node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">partition_to_node_map</span><span class="o">[</span><span class="n">partition_id</span><span class="o">]</span>
+<span class="w">    </span><span class="n">send_to_buffer</span><span class="p">(</span><span class="n">target_node</span><span class="p">,</span><span class="w"> </span><span class="k">row</span><span class="p">)</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nl">buffer_full</span><span class="p">:</span>
+<span class="w">      </span><span class="n">flush_buffer</span><span class="p">(</span><span class="n">target_node</span><span class="p">)</span>
+
+<span class="n">阶段3</span><span class="err">：</span><span class="n">数据接收与缓存</span>
+
+<span class="o">-</span><span class="w"> </span><span class="n">每个节点接收属于自己的分区数据</span>
+<span class="o">-</span><span class="w"> </span><span class="n">使用双缓冲区机制</span><span class="err">：</span><span class="n">一个接收</span><span class="err">，</span><span class="n">一个处理</span>
+<span class="o">-</span><span class="w"> </span><span class="n">内存不足时spill到磁盘</span>
+
+<span class="n">阶段4</span><span class="err">：</span><span class="n">本地Join执行</span>
+
+<span class="o">-</span><span class="w"> </span><span class="n">构建Hash表</span><span class="err">（</span><span class="n">选择较小的一侧</span><span class="err">）</span>
+<span class="o">-</span><span class="w"> </span><span class="n">Probe阶段完成Join</span>
+<span class="o">-</span><span class="w"> </span><span class="n">处理溢出到磁盘的数据</span><span class="err">（</span><span class="n">Grace</span><span class="w"> </span><span class="n">Hash</span><span class="w"> </span><span class="k">Join</span><span class="err">）</span>
+
+<span class="n">代价模型</span><span class="err">：</span>
+<span class="n">Cost</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Shuffle_Cost</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Local_Join_Cost</span>
+<span class="n">其中</span><span class="err">：</span>
+<span class="w">  </span><span class="n">Shuffle_Cost</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="o">|</span><span class="n">R</span><span class="o">|</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">|</span><span class="n">S</span><span class="o">|</span><span class="p">)</span><span class="w"> </span><span class="err">×</span><span class="w"> </span><span class="n">network_cost</span><span class="w"> </span><span class="err">×</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">local_ratio</span><span class="p">)</span>
+<span class="w">  </span><span class="n">Local_Join_Cost</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Σ</span><span class="p">(</span><span class="o">|</span><span class="n">R_i</span><span class="o">|</span><span class="w"> </span><span class="err">×</span><span class="w"> </span><span class="o">|</span><span class="n">S_i</span><span class="o">|</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">B</span><span class="p">)</span><span class="w"> </span><span class="err">×</span><span class="w"> </span><span class="n">cpu_cost</span>
+<span class="w">  </span><span class="n">local_ratio</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">已经在正确分区的数据比例</span>
+
+<span class="n">优化策略</span><span class="err">：</span>
+
+<span class="mf">1.</span><span class="w"> </span><span class="n">预先分区</span><span class="err">：</span><span class="n">如果数据已部分分区</span><span class="err">，</span><span class="n">只</span><span class="w"> </span><span class="n">shuffle需要的部分</span>
+<span class="mf">2.</span><span class="w"> </span><span class="n">延迟物化</span><span class="err">：</span><span class="n">不等待所有数据到达</span><span class="err">，</span><span class="n">流式处理</span>
+<span class="mf">3.</span><span class="w"> </span><span class="n">动态分区</span><span class="err">：</span><span class="n">根据实际数据分布调整分区边界</span>
+<span class="mf">4.</span><span class="w"> </span><span class="n">组合分区</span><span class="err">：</span><span class="n">将小分区合并减少通信开销</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>Collocated Join（同位置Join）</strong></li>
+</ol>
+<p>当数据已按连接键分区时的最优化方案：</p>
+<div class="codehilite"><pre><span></span><code><span class="err">前提条件详解：</span>
+
+<span class="mf">1.</span><span class="w"> </span><span class="err">分区键一致性：</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">partition_key</span><span class="p">(</span><span class="n">R</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">partition_key</span><span class="p">(</span><span class="n">S</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">join_key</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="err">例如：两表都按</span><span class="n">user_id分区</span><span class="err">，</span><span class="n">Join条件也是user_id</span>
+
+<span class="mf">2.</span><span class="w"> </span><span class="err">分区函数一致：</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="err">相同</span><span class="n">hash函数</span><span class="err">：</span><span class="nb">hash</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">N</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="err">相同范围边界：</span><span class="p">[</span><span class="mi">0</span><span class="o">-</span><span class="mi">1000</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mi">1001</span><span class="o">-</span><span class="mi">2000</span><span class="p">]</span><span class="o">...</span>
+
+<span class="mf">3.</span><span class="w"> </span><span class="err">分区数量一致：</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="n">num_partitions</span><span class="p">(</span><span class="n">R</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">num_partitions</span><span class="p">(</span><span class="n">S</span><span class="p">)</span>
+<span class="w">   </span><span class="o">-</span><span class="w"> </span><span class="err">或者存在整数倍关系（可通过合并处理）</span>
+
+<span class="err">执行优化：</span>
+
+<span class="k">for</span><span class="w"> </span><span class="n">each</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">parallel</span><span class="p">:</span>
+<span class="w">  </span><span class="n">R_local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">load_partition</span><span class="p">(</span><span class="n">R</span><span class="p">,</span><span class="w"> </span><span class="n">node_id</span><span class="p">)</span>
+<span class="w">  </span><span class="n">S_local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">load_partition</span><span class="p">(</span><span class="n">S</span><span class="p">,</span><span class="w"> </span><span class="n">node_id</span><span class="p">)</span><span class="w"> </span>
+<span class="w">  </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">local_join</span><span class="p">(</span><span class="n">R_local</span><span class="p">,</span><span class="w"> </span><span class="n">S_local</span><span class="p">)</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">result</span>
+
+<span class="err">优势分析：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="err">零网络传输：所有数据已在正确位置</span>
+<span class="o">-</span><span class="w"> </span><span class="err">完美并行：各节点独立执行，无需协调</span>
+<span class="o">-</span><span class="w"> </span><span class="err">线性扩展：增加节点可线性提升性能</span>
+<span class="o">-</span><span class="w"> </span><span class="err">内存效率：每个节点只处理自己的数据</span>
+
+<span class="err">实际应用：</span>
+
+<span class="mf">1.</span><span class="w"> </span><span class="err">事实表与维度表：按同一维度分区</span>
+<span class="mf">2.</span><span class="w"> </span><span class="err">时序数据：按时间戳分区后的</span><span class="n">Join</span>
+<span class="mf">3.</span><span class="w"> </span><span class="err">用户行为数据：按用户</span><span class="n">ID分区</span>
+
+<span class="err">代价模型：</span>
+<span class="n">Cost</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Local_Join_Cost</span><span class="w"> </span><span class="err">×</span><span class="w"> </span><span class="n">num_nodes</span>
+<span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="n">O</span><span class="p">(</span><span class="o">|</span><span class="n">R</span><span class="o">|/</span><span class="n">N</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">|</span><span class="n">S</span><span class="o">|/</span><span class="n">N</span><span class="p">)</span><span class="w"> </span><span class="err">×</span><span class="w"> </span><span class="n">N</span><span class="w">  </span>
+<span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="n">O</span><span class="p">(</span><span class="o">|</span><span class="n">R</span><span class="o">|</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">|</span><span class="n">S</span><span class="o">|</span><span class="p">)</span>
+<span class="err">这是分布式</span><span class="n">Join的理论最优成本</span>
+</code></pre></div>
+
+<h3 id="824">8.2.4 分布式聚合</h3>
+<p><strong>两阶段聚合（Two-Phase Aggregation）</strong></p>
+<div class="codehilite"><pre><span></span><code>SELECT category, COUNT(*), SUM(price)
+FROM products
+GROUP BY category
+
+执行计划：
+Phase 1 - 本地预聚合：
+    Node1: GROUP BY category → (cat_A: count=100, sum=5000)
+    Node2: GROUP BY category → (cat_A: count=150, sum=7500)
+    Node3: GROUP BY category → (cat_B: count=200, sum=10000)
+
+Phase 2 - 全局聚合：
+    Coordinator: 
+        cat_A: count=250, sum=12500
+        cat_B: count=200, sum=10000
+</code></pre></div>
+
+<p><strong>聚合下推优化</strong></p>
+<div class="codehilite"><pre><span></span><code>原始：SELECT AVG(salary) FROM employees
+
+优化：
+    本地：SELECT COUNT(*) as cnt, SUM(salary) as sum
+    全局：SELECT SUM(sum)/SUM(cnt)
+</code></pre></div>
+
+<h2 id="83">8.3 数据局部性优化</h2>
+<h3 id="831">8.3.1 数据局部性原则</h3>
+<p>数据局部性是分布式查询优化的核心原则：</p>
+<p><strong>计算向数据移动（Move Computation to Data）</strong></p>
+<div class="codehilite"><pre><span></span><code>不好的做法：
+    将1TB数据传输到计算节点进行过滤
+
+好的做法：
+    在存储节点直接过滤，只传输100MB结果
+</code></pre></div>
+
+<h3 id="832">8.3.2 分区策略与查询优化</h3>
+<ol>
+<li><strong>Hash分区</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>CREATE TABLE orders (
+    order_id INT,
+    user_id INT,
+    ...
+) PARTITION BY HASH(user_id) PARTITIONS 100;
+
+优势：
+
+<span class="k">-</span> 点查询：O(1) 定位到单个分区
+<span class="k">-</span> 等值Join：相同分区键无需数据移动
+
+劣势：
+
+<span class="k">-</span> 范围查询需要访问所有分区
+<span class="k">-</span> 数据倾斜风险
+</code></pre></div>
+
+<ol start="2">
+<li><strong>Range分区</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>CREATE TABLE time_series (
+    timestamp TIMESTAMP,
+    metric_id INT,
+    value FLOAT
+) PARTITION BY RANGE(timestamp) (
+    PARTITION p1 VALUES LESS THAN (&#39;2024-01-01&#39;),
+    PARTITION p2 VALUES LESS THAN (&#39;2024-02-01&#39;),
+    ...
+);
+
+优势：
+
+<span class="k">-</span> 范围查询可以分区裁剪
+<span class="k">-</span> 时间序列数据的自然分区
+
+劣势：
+
+<span class="k">-</span> 可能造成热点分区
+<span class="k">-</span> 需要定期维护分区
+</code></pre></div>
+
+<ol start="3">
+<li><strong>复合分区</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>CREATE TABLE user_activities (
+    user_id INT,
+    activity_time TIMESTAMP,
+    ...
+) PARTITION BY HASH(user_id) 
+  SUBPARTITION BY RANGE(activity_time);
+
+优势：
+
+<span class="k">-</span> 结合Hash和Range的优点
+<span class="k">-</span> 更灵活的查询优化机会
+</code></pre></div>
+
+<h3 id="833-partition-pruning">8.3.3 分区裁剪（Partition Pruning）</h3>
+<div class="codehilite"><pre><span></span><code>查询：SELECT * FROM orders WHERE user_id = 12345 AND order_date &gt; &#39;2024-01-01&#39;
+
+分区裁剪过程：
+
+1. 根据user_id=12345 → 定位到分区 hash(12345) % 100 = 45
+2. 根据order_date &gt; &#39;2024-01-01&#39; → 排除历史分区
+3. 只需扫描分区45的2024年后数据
+</code></pre></div>
+
+<h3 id="834">8.3.4 动态分区选择</h3>
+<p>运行时根据数据分布动态调整执行策略：</p>
+<div class="codehilite"><pre><span></span><code>SELECT * FROM orders o JOIN users u ON o.user_id = u.user_id
+WHERE u.country = &#39;CN&#39;
+
+静态计划：
+    Repartition Join
+
+动态优化：
+    运行时发现u.country=&#39;CN&#39;只返回1000行
+    → 切换为Broadcast Join
+</code></pre></div>
+
+<h2 id="84">8.4 网络开销最小化</h2>
+<h3 id="841">8.4.1 网络传输优化技术</h3>
+<ol>
+<li><strong>列式传输</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>传统行式传输：
+    Row1: [id=1, name=&quot;Alice&quot;, age=30, salary=100000]
+    Row2: [id=2, name=&quot;Bob&quot;, age=35, salary=120000]
+
+列式传输：
+    id: [1, 2, ...]
+    name: [&quot;Alice&quot;, &quot;Bob&quot;, ...]
+    age: [30, 35, ...]
+
+优势：
+
+- 更好的压缩率（相同类型数据）
+- 只传输需要的列
+</code></pre></div>
+
+<ol start="2">
+<li><strong>压缩技术</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>压缩算法选择：
+
+<span class="k">-</span> CPU密集型查询 → 轻量级压缩（LZ4, Snappy）
+<span class="k">-</span> 网络瓶颈查询 → 高压缩率（Zstd, Gzip）
+
+自适应压缩：
+if (network_bandwidth &lt; threshold) {
+    use_heavy_compression();
+} else {
+    use_light_compression();
+}
+</code></pre></div>
+
+<ol start="3">
+<li><strong>向量化传输</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>批量传输优化：
+
+<span class="k">-</span> 小批量：latency敏感，每批100-1000行
+<span class="k">-</span> 大批量：throughput优先，每批10000+行
+
+自适应批量大小：
+batch_size = min(
+    max_batch_size,
+    max(min_batch_size, estimated_rows / num_nodes)
+)
+</code></pre></div>
+
+<h3 id="842">8.4.2 数据传输调度</h3>
+<ol>
+<li><strong>流水线执行（Pipelining）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>传统执行（阻塞）：
+<span class="w">    </span><span class="nv">Node1</span>完成<span class="w"> </span>→<span class="w"> </span>传输<span class="w"> </span>→<span class="w"> </span><span class="nv">Node2</span>开始
+
+流水线执行：
+<span class="w">    </span><span class="nv">Node1</span>生产<span class="w"> </span>→<span class="w"> </span>流式传输<span class="w"> </span>→<span class="w"> </span><span class="nv">Node2</span>消费
+
+实现：
+<span class="k">while</span><span class="w"> </span><span class="ss">(</span><span class="nv">node1</span>.<span class="nv">hasNext</span><span class="ss">())</span><span class="w"> </span>{
+<span class="w">    </span><span class="nv">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">node1</span>.<span class="nv">produceBatch</span><span class="ss">()</span><span class="c1">;</span>
+<span class="w">    </span><span class="nv">network</span>.<span class="k">send</span><span class="ss">(</span><span class="nv">batch</span><span class="ss">)</span><span class="c1">;</span>
+<span class="w">    </span><span class="nv">node2</span>.<span class="nv">consumeBatch</span><span class="ss">(</span><span class="nv">batch</span><span class="ss">)</span><span class="c1">;</span>
+}
+</code></pre></div>
+
+<ol start="2">
+<li><strong>多路复用（Multiplexing）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>单连接传输：
+    Connection1: Table1_data → Table2_data → Table3_data
+
+多路复用：
+    Connection1: Table1_data
+    Connection2: Table2_data  } 并行传输
+    Connection3: Table3_data
+</code></pre></div>
+
+<h3 id="843">8.4.3 查询结果缓存</h3>
+<p><strong>分布式缓存策略</strong></p>
+<div class="codehilite"><pre><span></span><code>缓存层次：
+
+1. 节点本地缓存：最快，容量有限
+2. 分布式内存缓存：较快，容量较大
+3. 持久化缓存：较慢，容量最大
+
+缓存键设计：
+cache_key = hash(query_text + data_version + partition_id)
+</code></pre></div>
+
+<p><strong>缓存一致性维护</strong></p>
+<div class="codehilite"><pre><span></span><code>写穿（Write-through）：
+    UPDATE → 更新数据 → 失效相关缓存
+
+版本控制：
+    cache_entry = {
+        data: result,
+        version: data_version,
+        timestamp: creation_time
+    }
+</code></pre></div>
+
+<h2 id="85">8.5 弹性查询执行</h2>
+<h3 id="851">8.5.1 动态资源分配</h3>
+<p><strong>工作窃取（Work Stealing）</strong></p>
+<div class="codehilite"><pre><span></span><code>初始分配：
+    Node1: Partition[1-3]  (预计10分钟)
+    Node2: Partition[4-6]  (预计10分钟)
+    Node3: Partition[7-9]  (预计10分钟)
+
+执行中（Node3更快完成）：
+    Node3完成 → 窃取Node1的Partition[3]
+
+结果：
+    Node1: Partition[1-2]  (8分钟)
+    Node2: Partition[4-6]  (10分钟)
+    Node3: Partition[7-9,3] (9分钟)
+    总时间：10分钟 vs 原始可能需要12分钟
+</code></pre></div>
+
+<p><strong>弹性并行度调整</strong></p>
+<div class="codehilite"><pre><span></span><code>自适应并行度算法：
+parallelism = initial_parallelism
+while (query_running) {
+    if (cpu_usage &lt; 50% &amp;&amp; memory_available &gt; threshold) {
+        parallelism = min(parallelism <span class="gs">* 1.5, max_parallelism)</span>
+<span class="gs">    } else if (cpu_usage &gt; 90% || memory_pressure) {</span>
+<span class="gs">        parallelism = max(parallelism *</span> 0.7, min_parallelism)
+    }
+    redistribute_work(parallelism)
+}
+</code></pre></div>
+
+<h3 id="852">8.5.2 容错机制</h3>
+<ol>
+<li><strong>检查点（Checkpointing）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">查询执行检查点：</span>
+<span class="err">┌──────────────────────────────────────┐</span>
+<span class="err">│</span><span class="w">  </span><span class="n">Scan</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">Filter</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">Join</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">Aggregate</span><span class="w">    </span><span class="err">│</span>
+<span class="err">│</span><span class="w">    </span><span class="err">↓</span><span class="w">       </span><span class="err">↓</span><span class="w">       </span><span class="err">↓</span><span class="w">        </span><span class="err">↓</span><span class="w">        </span><span class="err">│</span>
+<span class="err">│</span><span class="w">  </span><span class="n">CP1</span><span class="w">     </span><span class="n">CP2</span><span class="w">     </span><span class="n">CP3</span><span class="w">      </span><span class="n">CP4</span><span class="w">        </span><span class="err">│</span>
+<span class="err">└──────────────────────────────────────┘</span>
+
+<span class="err">检查点策略：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="err">时间触发：每</span><span class="mh">5</span><span class="err">分钟</span>
+<span class="o">-</span><span class="w"> </span><span class="err">数据量触发：每处理</span><span class="mh">1</span><span class="n">GB数据</span>
+<span class="o">-</span><span class="w"> </span><span class="err">算子边界：重要算子完成后</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>任务级重试</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="err">任务失败处理：</span>
+<span class="n">task_attempt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0</span>
+<span class="n">max_retries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">3</span>
+
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">task_attempt</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">max_retries</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">execute_task</span><span class="p">(</span><span class="k">task</span><span class="p">)</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">result</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="n">catch</span><span class="w"> </span><span class="p">(</span><span class="n">NodeFailure</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">task_attempt</span><span class="o">++</span>
+<span class="w">        </span><span class="n">reassign_to_healthy_node</span><span class="p">(</span><span class="k">task</span><span class="p">)</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="n">catch</span><span class="w"> </span><span class="p">(</span><span class="n">NetworkTimeout</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">task_attempt</span><span class="o">++</span>
+<span class="w">        </span><span class="n">wait_with_backoff</span><span class="p">(</span><span class="n">task_attempt</span><span class="p">)</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>推测执行（Speculative Execution）</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code>检测慢任务：
+if (task.progress &lt; average_progress <span class="gs">* 0.5 &amp;&amp; </span>
+<span class="gs">    elapsed_time &gt; expected_time *</span> 1.5) {
+    launch_backup_task(task)
+}
+
+结果处理：
+
+<span class="k">-</span> 使用最先完成的任务结果
+<span class="k">-</span> 取消其他冗余任务
+</code></pre></div>
+
+<h3 id="853">8.5.3 查询执行监控与调优</h3>
+<p><strong>运行时统计收集</strong></p>
+<div class="codehilite"><pre><span></span><code>执行统计：
+{
+    &quot;query_id&quot;: &quot;q123&quot;,
+    &quot;stages&quot;: [{
+        &quot;stage_id&quot;: 1,
+        &quot;operator&quot;: &quot;TableScan&quot;,
+        &quot;rows_processed&quot;: 1000000,
+        &quot;bytes_read&quot;: 100MB,
+        &quot;execution_time&quot;: 2.5s,
+        &quot;cpu_time&quot;: 2.0s,
+        &quot;memory_peak&quot;: 500MB
+    }],
+    &quot;network_stats&quot;: {
+        &quot;bytes_sent&quot;: 50MB,
+        &quot;bytes_received&quot;: 30MB,
+        &quot;rpc_count&quot;: 1000
+    }
+}
+</code></pre></div>
+
+<p><strong>自适应查询执行（AQE）</strong></p>
+<div class="codehilite"><pre><span></span><code>运行时优化决策：
+
+1. Join策略切换
+   if (build_side_size &lt; broadcast_threshold) {
+       switch_to_broadcast_join()
+   }
+
+2. 分区合并
+   if (num_partitions &gt; num_cores <span class="gs">* 2 &amp;&amp; </span>
+<span class="gs">       avg_partition_size &lt; min_partition_size) {</span>
+<span class="gs">       coalesce_partitions()</span>
+<span class="gs">   }</span>
+
+<span class="gs">3. 倾斜处理</span>
+<span class="gs">   if (max_partition_size &gt; avg_partition_size *</span> skew_factor) {
+       split_skewed_partition()
+   }
+</code></pre></div>
+
+<h2 id="86">8.6 联邦查询处理</h2>
+<h3 id="861">8.6.1 联邦查询架构</h3>
+<p>联邦查询允许查询跨越多个异构数据源：</p>
+<div class="codehilite"><pre><span></span><code>┌─────────────────────────────────────┐
+│      联邦查询引擎 (Mediator)         │
+│  ┌────────────────────────────┐     │
+│  │   全局Schema映射            │     │
+│  └────────────────────────────┘     │
+│  ┌────────────────────────────┐     │
+│  │   查询分解与路由            │     │
+│  └────────────────────────────┘     │
+│  ┌────────────────────────────┐     │
+│  │   结果集成与转换            │     │
+│  └────────────────────────────┘     │
+└─────────────────────────────────────┘
+           │         │         │
+      ┌────▼───┐ ┌──▼───┐ ┌──▼────┐
+      │MySQL   │ │MongoDB│ │S3/HDFS│
+      └────────┘ └──────┘ └───────┘
+</code></pre></div>
+
+<h3 id="862">8.6.2 查询分解策略</h3>
+<p><strong>查询切分算法</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="n">原始查询</span><span class="err">：</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">order_id</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">price</span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">mysql</span><span class="p">.</span><span class="n">orders</span><span class="w"> </span><span class="n">o</span>
+<span class="k">JOIN</span><span class="w"> </span><span class="n">mongodb</span><span class="p">.</span><span class="n">customers</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">customer_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">id</span>
+<span class="k">JOIN</span><span class="w"> </span><span class="n">s3</span><span class="p">.</span><span class="n">products</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">product_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">id</span>
+<span class="k">WHERE</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="nc">date</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="s1">&#39;2024-01-01&#39;</span>
+
+<span class="n">分解为</span><span class="err">：</span>
+<span class="n">SubQuery1</span><span class="w"> </span><span class="p">(</span><span class="n">MySQL</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="n">order_id</span><span class="p">,</span><span class="w"> </span><span class="n">customer_id</span><span class="p">,</span><span class="w"> </span><span class="n">product_id</span>
+<span class="w">    </span><span class="k">FROM</span><span class="w"> </span><span class="n">orders</span>
+<span class="w">    </span><span class="k">WHERE</span><span class="w"> </span><span class="nc">date</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="s1">&#39;2024-01-01&#39;</span>
+
+<span class="n">SubQuery2</span><span class="w"> </span><span class="p">(</span><span class="n">MongoDB</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="n">db</span><span class="p">.</span><span class="n">customers</span><span class="p">.</span><span class="n">find</span><span class="p">(</span>
+<span class="w">        </span><span class="err">{</span><span class="nl">id</span><span class="p">:</span><span class="w"> </span><span class="err">{$</span><span class="ow">in</span><span class="err">:</span><span class="w"> </span><span class="o">[</span><span class="n">customer_ids</span><span class="o">]</span><span class="err">}}</span><span class="p">,</span>
+<span class="w">        </span><span class="err">{</span><span class="nl">id</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nl">name</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="err">}</span>
+<span class="w">    </span><span class="p">)</span>
+
+<span class="n">SubQuery3</span><span class="w"> </span><span class="p">(</span><span class="n">S3</span><span class="p">)</span><span class="err">:</span>
+<span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">price</span>
+<span class="w">    </span><span class="k">FROM</span><span class="w"> </span><span class="n">products</span>
+<span class="w">    </span><span class="k">WHERE</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="ow">IN</span><span class="w"> </span><span class="p">(</span><span class="n">product_ids</span><span class="p">)</span>
+
+<span class="n">本地Join执行</span>
+</code></pre></div>
+
+<h3 id="863">8.6.3 数据源能力评估</h3>
+<p><strong>源能力矩阵</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="err">数据源能力评估：</span>
+<span class="err">┌─────────┬─────────┬─────────┬─────────┐</span>
+<span class="err">│数据源</span><span class="w">   </span><span class="err">│</span><span class="w"> </span><span class="n">Filter</span><span class="w">  </span><span class="err">│</span><span class="w"> </span><span class="n">Join</span><span class="w">    </span><span class="err">│</span><span class="w"> </span><span class="n">Aggregate</span><span class="err">│</span>
+<span class="err">├─────────┼─────────┼─────────┼─────────┤</span>
+<span class="err">│</span><span class="n">MySQL</span><span class="w">    </span><span class="err">│</span><span class="w">   </span><span class="err">✓</span><span class="w">     </span><span class="err">│</span><span class="w">   </span><span class="err">✓</span><span class="w">     </span><span class="err">│</span><span class="w">    </span><span class="err">✓</span><span class="w">    </span><span class="err">│</span>
+<span class="err">│</span><span class="n">MongoDB</span><span class="w">  </span><span class="err">│</span><span class="w">   </span><span class="err">✓</span><span class="w">     </span><span class="err">│</span><span class="w">   </span><span class="err">✗</span><span class="w">     </span><span class="err">│</span><span class="w">    </span><span class="err">✓</span><span class="w">    </span><span class="err">│</span>
+<span class="err">│</span><span class="n">S3</span><span class="o">/</span><span class="n">Parquet</span><span class="err">│</span><span class="w">  </span><span class="err">✓</span><span class="w">     </span><span class="err">│</span><span class="w">   </span><span class="err">✗</span><span class="w">     </span><span class="err">│</span><span class="w">    </span><span class="err">✗</span><span class="w">    </span><span class="err">│</span>
+<span class="err">│</span><span class="n">REST</span><span class="w"> </span><span class="n">API</span><span class="w"> </span><span class="err">│</span><span class="w">   </span><span class="err">✗</span><span class="w">     </span><span class="err">│</span><span class="w">   </span><span class="err">✗</span><span class="w">     </span><span class="err">│</span><span class="w">    </span><span class="err">✗</span><span class="w">    </span><span class="err">│</span>
+<span class="err">└─────────┴─────────┴─────────┴─────────┘</span>
+
+<span class="err">谓词下推规则：</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">source</span><span class="p">.</span><span class="n">supports</span><span class="p">(</span><span class="n">FILTER</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">push_down_predicate</span><span class="p">(</span><span class="n">predicate</span><span class="p">,</span><span class="w"> </span><span class="n">source</span><span class="p">)</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">apply_predicate_locally</span><span class="p">(</span><span class="n">predicate</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h3 id="864">8.6.4 异构数据集成</h3>
+<p><strong>数据类型映射</strong></p>
+<div class="codehilite"><pre><span></span><code>类型转换规则：
+MySQL.DATETIME    → StandardSQL.TIMESTAMP
+MongoDB.ObjectId  → StandardSQL.VARCHAR(24)
+JSON.Number      → StandardSQL.DECIMAL
+
+Schema匹配：
+源Schema → 全局Schema映射：
+{
+    &quot;mysql.users.user_id&quot;: &quot;global.customer.id&quot;,
+    &quot;mongodb.customers._id&quot;: &quot;global.customer.id&quot;,
+    &quot;s3.buyers.buyer_code&quot;: &quot;global.customer.id&quot;
+}
+</code></pre></div>
+
+<p><strong>查询结果合并</strong></p>
+<div class="codehilite"><pre><span></span><code>结果集成策略：
+
+1. 排序合并（Sorted Merge）
+   - 要求各源结果有序
+   - 使用堆进行多路归并
+
+2. Hash合并
+   - 构建Hash表
+   - 适用于无序结果
+
+3. 嵌套循环合并
+   - 小结果集
+   - 复杂Join条件
+</code></pre></div>
+
+<h2 id="87">8.7 高级优化技术</h2>
+<h3 id="871-query-compilation">8.7.1 查询编译（Query Compilation）</h3>
+<p><strong>代码生成优化</strong></p>
+<div class="codehilite"><pre><span></span><code>解释执行<span class="w"> </span><span class="nv">vs</span><span class="w"> </span>编译执行：
+
+解释执行：
+<span class="k">for</span><span class="w"> </span><span class="nv">row</span><span class="w"> </span><span class="nv">in</span><span class="w"> </span><span class="nv">table</span>:
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nv">evaluate</span><span class="ss">(</span><span class="nv">predicate</span>,<span class="w"> </span><span class="nv">row</span><span class="ss">)</span>:
+<span class="w">        </span><span class="nv">project</span><span class="ss">(</span><span class="nv">columns</span>,<span class="w"> </span><span class="nv">row</span><span class="ss">)</span>
+
+编译执行（生成的代码）：
+<span class="k">for</span><span class="w"> </span><span class="nv">row</span><span class="w"> </span><span class="nv">in</span><span class="w"> </span><span class="nv">table</span>:
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nv">row</span>.<span class="nv">age</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">30</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nv">row</span>.<span class="nv">city</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&quot;Beijing&quot;</span>:<span class="w">  </span><span class="o">//</span><span class="w"> </span>内联的谓词
+<span class="w">        </span><span class="nv">output</span><span class="ss">(</span><span class="nv">row</span>.<span class="nv">name</span>,<span class="w"> </span><span class="nv">row</span>.<span class="nv">salary</span><span class="ss">)</span><span class="w">           </span><span class="o">//</span><span class="w"> </span>内联的投影
+</code></pre></div>
+
+<p><strong>LLVM-based JIT编译</strong></p>
+<div class="codehilite"><pre><span></span><code>优化流程：
+SQL → AST → Logical Plan → Physical Plan → LLVM IR → Machine Code
+
+性能提升：
+
+- 消除虚函数调用
+- 内联简单函数
+- 向量化循环
+- CPU指令级优化
+</code></pre></div>
+
+<h3 id="872">8.7.2 智能数据倾斜处理</h3>
+<p><strong>倾斜检测</strong></p>
+<div class="codehilite"><pre><span></span><code>运行时倾斜检测：
+skew_ratio = max(partition_size) / avg(partition_size)
+if (skew_ratio &gt; threshold) {
+    trigger_skew_handling()
+}
+
+倾斜类型：
+
+1. 数据倾斜：某些key的数据量特别大
+2. 计算倾斜：某些数据的处理时间特别长
+3. 混合倾斜：数据量和处理时间都不均匀
+</code></pre></div>
+
+<p><strong>倾斜处理策略</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="mf">1.</span><span class="w"> </span><span class="n">加盐</span><span class="err">（</span><span class="n">Salting</span><span class="err">）：</span>
+<span class="w">   </span><span class="n">原始key</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;hot_key&quot;</span>
+<span class="w">   </span><span class="n">加盐后</span><span class="p">:</span><span class="w"> </span><span class="err">[</span><span class="s">&quot;hot_key_0&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;hot_key_1&quot;</span><span class="p">,</span><span class="w"> </span><span class="mf">...</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;hot_key_9&quot;</span><span class="err">]</span>
+
+<span class="mf">2.</span><span class="w"> </span><span class="n">自适应分区</span><span class="err">：</span>
+<span class="w">   </span><span class="kr">if</span><span class="w"> </span><span class="n">partition_size</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">threshold</span><span class="p">:</span>
+<span class="w">       </span><span class="n">split_partition</span><span class="p">(</span><span class="n">partition</span><span class="p">,</span><span class="w"> </span><span class="n">split_factor</span><span class="p">)</span>
+
+<span class="mf">3.</span><span class="w"> </span><span class="n">局部聚合</span><span class="err">：</span>
+<span class="w">   </span><span class="o">//</span><span class="w"> </span><span class="n">对热点key先局部聚合</span>
+<span class="w">   </span><span class="n">local_aggregate</span><span class="p">(</span><span class="n">hot_key</span><span class="p">)</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">broadcast_result</span><span class="p">()</span>
+</code></pre></div>
+
+<h3 id="873">8.7.3 多版本查询计划</h3>
+<p><strong>计划版本管理</strong></p>
+<div class="codehilite"><pre><span></span><code>计划缓存结构：
+PlanCache {
+    query_signature → [
+        {plan: plan1, cost: 100, success_rate: 0.95},
+        {plan: plan2, cost: 120, success_rate: 0.99},
+        {plan: plan3, cost: 90, success_rate: 0.80}
+    ]
+}
+
+选择策略：
+effective_cost = base_cost / success_rate
+选择effective_cost最低的计划
+</code></pre></div>
+
+<h3 id="874">8.7.4 机器学习驱动的优化</h3>
+<p><strong>基数估计改进</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="nx">传统基数估计</span><span class="err">：</span>
+<span class="w">    </span><span class="nx">基于直方图和独立性假设</span>
+
+<span class="nx">ML基数估计</span><span class="err">：</span>
+<span class="w">    </span><span class="nx">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="nx">table_size</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">predicate_selectivity</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">join_type</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">data_distribution</span>
+<span class="w">    </span><span class="p">]</span>
+
+<span class="w">    </span><span class="nx">estimated_cardinality</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">ml_model</span><span class="p">.</span><span class="nx">predict</span><span class="p">(</span><span class="nx">features</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>查询性能预测</strong></p>
+<div class="codehilite"><pre><span></span><code>性能模型输入：
+
+- 查询计划特征
+- 数据分布特征  
+- 系统负载状态
+- 历史执行数据
+
+预测输出：
+
+- 预计执行时间
+- 资源消耗（CPU、内存、网络）
+- 潜在瓶颈
+</code></pre></div>
+
+<h2 id="88-rules-of-thumb">8.8 经验法则（Rules of Thumb）</h2>
+<h3 id="_2">分布式查询设计原则</h3>
+<ol>
+<li>
+<p><strong>数据移动最小化</strong>
+   - 计算向数据移动，而非数据向计算移动
+   - 小表广播，大表保持分区
+   - 预计算和物化常用Join结果</p>
+</li>
+<li>
+<p><strong>网络传输优化</strong>
+   - 批量传输优于单条传输，批大小通常1000-10000行
+   - 压缩率与CPU开销权衡：网络&lt;10Gbps时使用压缩
+   - 使用列式传输格式减少数据量</p>
+</li>
+<li>
+<p><strong>并行度设置</strong>
+   - 并行度 = min(2 × CPU核心数, 数据分区数)
+   - 动态调整优于静态配置
+   - 考虑数据倾斜，预留20-30%容量</p>
+</li>
+<li>
+<p><strong>Join策略选择</strong>
+   - 表大小比 &gt; 100:1 → Broadcast Join
+   - 表大小比 &lt; 10:1 → Partitioned Hash Join
+   - 已按Join键分区 → Collocated Join</p>
+</li>
+<li>
+<p><strong>容错与重试</strong>
+   - 任务级重试次数：3次
+   - 重试间隔：指数退避（1s, 2s, 4s）
+   - 长查询（&gt;5分钟）启用检查点</p>
+</li>
+<li>
+<p><strong>缓存策略</strong>
+   - 热点数据缓存命中率目标：&gt;80%
+   - 缓存失效策略：LRU + TTL（通常1小时）
+   - 分布式缓存优于本地缓存</p>
+</li>
+</ol>
+<h2 id="89">8.9 本章小结</h2>
+<p>分布式查询处理是现代大规模数据系统的核心技术。本章涵盖了：</p>
+<p><strong>核心概念</strong>：</p>
+<ul>
+<li>查询计划的分布式分解和执行</li>
+<li>数据交换算子（Gather, Repartition, Broadcast, Merge）</li>
+<li>分布式Join和聚合算法</li>
+<li>数据局部性和分区策略</li>
+</ul>
+<p><strong>关键技术</strong>：</p>
+<ul>
+<li>网络传输优化（列式传输、压缩、批处理）</li>
+<li>弹性执行（工作窃取、动态资源分配）</li>
+<li>容错机制（检查点、重试、推测执行）</li>
+<li>联邦查询处理</li>
+</ul>
+<p><strong>高级优化</strong>：</p>
+<ul>
+<li>查询编译和JIT优化</li>
+<li>智能倾斜处理</li>
+<li>机器学习驱动的优化</li>
+<li>自适应查询执行</li>
+</ul>
+<p><strong>重要公式</strong>：</p>
+<ol>
+<li>
+<p>分布式Join代价模型：
+   $$Cost_{broadcast} = |R| \times n + |R| \times |S| / n$$
+   $$Cost_{partition} = (|R| + |S|) \times \log n + (|R| \times |S|) / n$$</p>
+</li>
+<li>
+<p>数据倾斜度量：
+$$Skew = \frac{\max(partition_size)}{\avg(partition_size)}$$</p>
+</li>
+<li>
+<p>并行加速比：
+$$Speedup = \frac{T_1}{T_n} \leq \frac{1}{f + (1-f)/n}$$
+   其中$f$是串行部分比例（Amdahl定律）</p>
+</li>
+</ol>
+<h2 id="810-gotchas">8.10 常见陷阱与错误（Gotchas）</h2>
+<h3 id="_3">常见错误</h3>
+<ol>
+<li>
+<p><strong>忽视网络开销</strong>
+   - 错误：假设网络传输是免费的
+   - 正确：网络传输通常是分布式查询的主要瓶颈</p>
+</li>
+<li>
+<p><strong>过度并行化</strong>
+   - 错误：并行度越高越好
+   - 正确：过高的并行度增加协调开销，可能降低性能</p>
+</li>
+<li>
+<p><strong>静态执行计划</strong>
+   - 错误：编译时固定执行计划
+   - 正确：运行时根据实际数据分布调整</p>
+</li>
+<li>
+<p><strong>忽视数据倾斜</strong>
+   - 错误：假设数据均匀分布
+   - 正确：必须检测和处理数据倾斜</p>
+</li>
+<li>
+<p><strong>不当的Join策略</strong>
+   - 错误：总是使用Hash Join
+   - 正确：根据数据特征选择合适的Join算法</p>
+</li>
+</ol>
+<h3 id="_4">调试技巧</h3>
+<ol>
+<li><strong>性能诊断</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">EXPLAIN</span><span class="w"> </span><span class="k">ANALYZE</span><span class="w"> </span><span class="n">DISTRIBUTED</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="p">...</span>
+</code></pre></div>
+
+<p>查看每个节点的执行时间和数据传输量</p>
+<ol start="2">
+<li><strong>倾斜检测</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">SELECT</span><span class="w"> </span><span class="n">partition_id</span><span class="p">,</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">),</span><span class="w"> </span>
+<span class="w">       </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">AVG</span><span class="p">(</span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">))</span><span class="w"> </span><span class="n">OVER</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">skew_ratio</span>
+<span class="k">FROM</span><span class="w"> </span><span class="k">table</span>
+<span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">partition_id</span>
+<span class="k">HAVING</span><span class="w"> </span><span class="n">skew_ratio</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">2</span>
+</code></pre></div>
+
+<ol start="3">
+<li>
+<p><strong>网络瓶颈识别</strong>
+   - 监控节点间网络流量
+   - 检查序列化/反序列化开销
+   - 评估压缩效果</p>
+</li>
+<li>
+<p><strong>查询计划可视化</strong>
+   - 使用图形化工具查看执行计划
+   - 标注数据流量和执行时间
+   - 识别性能瓶颈</p>
+</li>
+</ol>
+<h2 id="811_1">8.11 练习题</h2>
+<h3 id="_5">基础题</h3>
+<p><strong>练习8.1</strong> 分布式Join选择
+给定两个表：Orders（1亿行，按order_id分区）和Customers（100万行，按customer_id分区），需要按customer_id进行Join。请选择最优的Join策略并说明理由。</p>
+<p><em>Hint: 考虑表大小比例和重分区代价</em></p>
+<details>
+<summary>参考答案</summary>
+<p>应选择Broadcast Join策略。理由：</p>
+<ol>
+<li>表大小比例为100:1，Customers表相对较小（假设每行100字节，总共约100MB）</li>
+<li>广播100MB数据到所有节点的成本低于重分区1亿行Orders表</li>
+<li>避免了Orders表的数据移动，保持了数据局部性</li>
+<li>每个节点可以独立完成本地Join，无需额外协调</li>
+</ol>
+<p>代价分析：</p>
+<ul>
+<li>Broadcast Join: 100MB × n个节点</li>
+<li>Repartition Join: (10GB + 100MB) × 网络传输
+显然Broadcast Join更优。</li>
+</ul>
+</details>
+<p><strong>练习8.2</strong> 两阶段聚合
+设计一个分布式查询计划，计算每个产品类别的平均价格，其中products表有10亿行，分布在100个节点上。</p>
+<p><em>Hint: 使用两阶段聚合减少网络传输</em></p>
+<details>
+<summary>参考答案</summary>
+<p>两阶段聚合计划：</p>
+<p>第一阶段（本地聚合）：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- 每个节点执行</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="n">category</span><span class="p">,</span><span class="w"> </span>
+<span class="w">       </span><span class="k">SUM</span><span class="p">(</span><span class="n">price</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">sum_price</span><span class="p">,</span>
+<span class="w">       </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="k">count</span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">products_local</span>
+<span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">category</span>
+</code></pre></div>
+
+<p>第二阶段（全局聚合）：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- 协调节点执行</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="n">category</span><span class="p">,</span>
+<span class="w">       </span><span class="k">SUM</span><span class="p">(</span><span class="n">sum_price</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">SUM</span><span class="p">(</span><span class="k">count</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">avg_price</span>
+<span class="k">FROM</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="c1">-- 收集所有节点的局部结果</span>
+<span class="w">    </span><span class="k">UNION</span><span class="w"> </span><span class="k">ALL</span><span class="w"> </span><span class="n">local_results</span>
+<span class="p">)</span>
+<span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">category</span>
+</code></pre></div>
+
+<p>优势：</p>
+<ol>
+<li>减少网络传输：只传输聚合后的中间结果而非原始数据</li>
+<li>并行计算：100个节点并行执行本地聚合</li>
+<li>负载均衡：每个节点处理约1000万行数据</li>
+</ol>
+</details>
+<p><strong>练习8.3</strong> 分区裁剪优化
+有一个按日期范围分区的订单表，查询2024年1月的订单。如何利用分区裁剪优化查询？</p>
+<p><em>Hint: 利用分区元数据避免扫描无关分区</em></p>
+<details>
+<summary>参考答案</summary>
+<p>分区裁剪步骤：</p>
+<ol>
+<li>
+<p>查询分析阶段：
+   - 识别查询谓词：WHERE order_date BETWEEN '2024-01-01' AND '2024-01-31'
+   - 提取分区键条件：order_date的范围</p>
+</li>
+<li>
+<p>分区元数据检查：</p>
+</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>分区p202401: [2024-01-01, 2024-01-31]  ✓ 需要扫描
+分区p202402: [2024-02-01, 2024-02-28]  ✗ 跳过
+分区p202312: [2023-12-01, 2023-12-31]  ✗ 跳过
+</code></pre></div>
+
+<ol start="3">
+<li>
+<p>生成优化的执行计划：
+   - 只将查询发送到包含2024年1月数据的节点
+   - 跳过其他11个月的分区
+   - 性能提升：约12倍（假设数据均匀分布）</p>
+</li>
+<li>
+<p>进一步优化：
+   - 如果按天分区，可以更精确地裁剪到31个分区
+   - 并行扫描这31个分区</p>
+</li>
+</ol>
+</details>
+<h3 id="_6">挑战题</h3>
+<p><strong>练习8.4</strong> 动态执行计划调整
+设计一个自适应查询执行系统，能够在运行时检测到Join的一侧数据量远小于预期，并动态切换Join策略。</p>
+<p><em>Hint: 需要运行时统计收集和计划切换机制</em></p>
+<details>
+<summary>参考答案</summary>
+<p>自适应执行系统设计：</p>
+<ol>
+<li><strong>初始计划生成</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>基于统计信息选择Repartition Join
+预估：Table A = 1M rows, Table B = 2M rows
+</code></pre></div>
+
+<ol start="2">
+<li><strong>运行时监控</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">AdaptiveExecutor</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">execute_with_monitoring</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">plan</span><span class="p">):</span>
+        <span class="c1"># 启动异步统计收集</span>
+        <span class="n">stats_collector</span> <span class="o">=</span> <span class="n">StatsCollector</span><span class="p">()</span>
+
+        <span class="c1"># 执行第一阶段（如Filter）</span>
+        <span class="n">filtered_a</span> <span class="o">=</span> <span class="n">execute_filter</span><span class="p">(</span><span class="n">table_a</span><span class="p">)</span>
+        <span class="n">actual_rows_a</span> <span class="o">=</span> <span class="n">stats_collector</span><span class="o">.</span><span class="n">get_row_count</span><span class="p">(</span><span class="n">filtered_a</span><span class="p">)</span>
+
+        <span class="c1"># 决策点</span>
+        <span class="k">if</span> <span class="n">actual_rows_a</span> <span class="o">&lt;</span> <span class="n">broadcast_threshold</span><span class="p">:</span>
+            <span class="c1"># 切换到Broadcast Join</span>
+            <span class="n">new_plan</span> <span class="o">=</span> <span class="n">rewrite_to_broadcast_join</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">filtered_a</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">execute_plan</span><span class="p">(</span><span class="n">new_plan</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># 继续原计划</span>
+            <span class="k">return</span> <span class="n">continue_original_plan</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>切换条件</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>if (actual_rows &lt; 100000 &amp;&amp; 
+    actual_rows &lt; estimated_rows * 0.1) {
+    switch_to_broadcast_join()
+}
+</code></pre></div>
+
+<ol start="4">
+<li>
+<p><strong>状态管理</strong>：
+   - 保存已完成的中间结果
+   - 取消未开始的任务
+   - 重新调度新计划的任务</p>
+</li>
+<li>
+<p><strong>性能收益</strong>：
+   - 避免不必要的数据重分区
+   - 减少网络传输
+   - 典型场景下提升2-10倍性能</p>
+</li>
+</ol>
+</details>
+<p><strong>练习8.5</strong> 联邦查询优化
+设计一个查询优化器，处理跨MySQL、MongoDB和S3的联邦查询，考虑不同数据源的能力差异。</p>
+<p><em>Hint: 需要考虑谓词下推能力和数据传输成本</em></p>
+<details>
+<summary>参考答案</summary>
+<p>联邦查询优化器设计：</p>
+<ol>
+<li><strong>能力建模</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">capabilities</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">&#39;mysql&#39;</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s1">&#39;filter&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> 
+        <span class="s1">&#39;join&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> 
+        <span class="s1">&#39;aggregate&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">&#39;cost_per_row&#39;</span><span class="p">:</span> <span class="mf">0.001</span>
+    <span class="p">},</span>
+    <span class="s1">&#39;mongodb&#39;</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s1">&#39;filter&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">&#39;join&#39;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>  <span class="c1"># 需本地执行</span>
+        <span class="s1">&#39;aggregate&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">&#39;cost_per_row&#39;</span><span class="p">:</span> <span class="mf">0.002</span>
+    <span class="p">},</span>
+    <span class="s1">&#39;s3&#39;</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s1">&#39;filter&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>  <span class="c1"># Parquet谓词下推</span>
+        <span class="s1">&#39;join&#39;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s1">&#39;aggregate&#39;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="s1">&#39;cost_per_row&#39;</span><span class="p">:</span> <span class="mf">0.01</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>查询分解策略</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- 原始查询</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">user_id</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="k">SUM</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="n">amount</span><span class="p">)</span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">mysql</span><span class="p">.</span><span class="n">users</span><span class="w"> </span><span class="n">m</span>
+<span class="k">JOIN</span><span class="w"> </span><span class="n">mongodb</span><span class="p">.</span><span class="n">orders</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">user_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">user_id</span>
+<span class="k">JOIN</span><span class="w"> </span><span class="n">s3</span><span class="p">.</span><span class="n">transactions</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">order_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">order_id</span>
+<span class="k">WHERE</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">country</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;CN&#39;</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;completed&#39;</span>
+<span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">user_id</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">name</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>优化后的执行计划</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>Step 1: MySQL谓词下推
+SELECT user_id, name FROM users WHERE country = &#39;CN&#39;
+→ 获得user_id列表
+
+Step 2: MongoDB谓词下推 + 过滤
+db.orders.find({
+    user_id: {$in: user_id_list},
+    status: &#39;completed&#39;
+})
+→ 获得order_id列表
+
+Step 3: S3谓词下推
+SELECT order_id, amount 
+FROM transactions 
+WHERE order_id IN (order_id_list)
+
+Step 4: 本地Join和聚合
+在协调节点完成最终的Join和GROUP BY
+</code></pre></div>
+
+<ol start="4">
+<li><strong>成本模型</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>Total Cost = 
+    Data_Transfer_Cost + 
+    Source_Execution_Cost + 
+    Local_Processing_Cost
+
+选择总成本最低的计划
+</code></pre></div>
+
+</details>
+<p><strong>练习8.6</strong> 查询性能预测模型
+构建一个机器学习模型来预测分布式查询的执行时间，包括特征工程和模型选择。</p>
+<p><em>Hint: 考虑查询复杂度、数据分布和系统负载等特征</em></p>
+<details>
+<summary>参考答案</summary>
+<p>ML性能预测模型设计：</p>
+<ol>
+<li><strong>特征工程</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">features</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="c1"># 查询特征</span>
+    <span class="s1">&#39;num_tables&#39;</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="s1">&#39;num_joins&#39;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+    <span class="s1">&#39;join_types&#39;</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;hash&#39;</span><span class="p">,</span> <span class="s1">&#39;merge&#39;</span><span class="p">],</span>
+    <span class="s1">&#39;num_aggregates&#39;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="s1">&#39;num_filters&#39;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
+
+    <span class="c1"># 数据特征</span>
+    <span class="s1">&#39;total_rows&#39;</span><span class="p">:</span> <span class="mf">1e9</span><span class="p">,</span>
+    <span class="s1">&#39;selectivity&#39;</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span>
+    <span class="s1">&#39;data_skew&#39;</span><span class="p">:</span> <span class="mf">2.5</span><span class="p">,</span>
+    <span class="s1">&#39;partition_count&#39;</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
+
+    <span class="c1"># 系统特征</span>
+    <span class="s1">&#39;cpu_usage&#39;</span><span class="p">:</span> <span class="mf">0.6</span><span class="p">,</span>
+    <span class="s1">&#39;memory_usage&#39;</span><span class="p">:</span> <span class="mf">0.7</span><span class="p">,</span>
+    <span class="s1">&#39;network_bandwidth&#39;</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span>  <span class="c1"># Gbps</span>
+    <span class="s1">&#39;concurrent_queries&#39;</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
+
+    <span class="c1"># 历史特征</span>
+    <span class="s1">&#39;similar_query_avg_time&#39;</span><span class="p">:</span> <span class="mi">120</span><span class="p">,</span>  <span class="c1"># seconds</span>
+    <span class="s1">&#39;similar_query_std&#39;</span><span class="p">:</span> <span class="mi">15</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>模型架构</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 使用梯度提升树（GBT）</span>
+<span class="kn">from</span> <span class="nn">xgboost</span> <span class="kn">import</span> <span class="n">XGBRegressor</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">XGBRegressor</span><span class="p">(</span>
+    <span class="n">n_estimators</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+    <span class="n">max_depth</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">0.1</span>
+<span class="p">)</span>
+
+<span class="c1"># 训练时使用历史查询日志</span>
+<span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train_time</span><span class="p">)</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>特征重要性分析</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>Top影响因素：
+
+1. total_rows (25%)
+2. num_joins (18%)
+3. data_skew (15%)
+4. network_bandwidth (12%)
+5. selectivity (10%)
+</code></pre></div>
+
+<ol start="4">
+<li><strong>模型应用</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">predict_and_optimize</span><span class="p">(</span><span class="n">query</span><span class="p">):</span>
+    <span class="c1"># 提取查询特征</span>
+    <span class="n">features</span> <span class="o">=</span> <span class="n">extract_features</span><span class="p">(</span><span class="n">query</span><span class="p">)</span>
+
+    <span class="c1"># 预测不同计划的执行时间</span>
+    <span class="n">plans</span> <span class="o">=</span> <span class="n">generate_candidate_plans</span><span class="p">(</span><span class="n">query</span><span class="p">)</span>
+    <span class="n">predictions</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">plan</span> <span class="ow">in</span> <span class="n">plans</span><span class="p">:</span>
+        <span class="n">plan_features</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">features</span><span class="p">,</span> <span class="o">**</span><span class="n">plan</span><span class="o">.</span><span class="n">get_features</span><span class="p">()}</span>
+        <span class="n">time_pred</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">plan_features</span><span class="p">)</span>
+        <span class="n">predictions</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">plan</span><span class="p">,</span> <span class="n">time_pred</span><span class="p">))</span>
+
+    <span class="c1"># 选择预测时间最短的计划</span>
+    <span class="n">best_plan</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">predictions</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">best_plan</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div>
+
+<ol start="5">
+<li><strong>在线学习</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 执行后更新模型</span>
+<span class="n">actual_time</span> <span class="o">=</span> <span class="n">execute_query</span><span class="p">(</span><span class="n">best_plan</span><span class="p">)</span>
+<span class="n">error</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">predicted_time</span> <span class="o">-</span> <span class="n">actual_time</span><span class="p">)</span> <span class="o">/</span> <span class="n">actual_time</span>
+
+<span class="k">if</span> <span class="n">error</span> <span class="o">&gt;</span> <span class="mf">0.2</span><span class="p">:</span>  <span class="c1"># 误差超过20%</span>
+    <span class="c1"># 收集新样本</span>
+    <span class="n">training_buffer</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">actual_time</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">training_buffer</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">batch_size</span><span class="p">:</span>
+        <span class="c1"># 增量训练</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">partial_fit</span><span class="p">(</span><span class="n">training_buffer</span><span class="p">)</span>
+</code></pre></div>
+
+</details>
+<p><strong>练习8.7</strong> 分布式死锁检测
+设计一个分布式死锁检测算法，处理跨节点的事务死锁。</p>
+<p><em>Hint: 考虑等待图的分布式构建和环检测</em></p>
+<details>
+<summary>参考答案</summary>
+<p>分布式死锁检测算法：</p>
+<ol>
+<li><strong>本地等待图维护</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">LocalWaitGraph</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node_id</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">node_id</span> <span class="o">=</span> <span class="n">node_id</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">edges</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># txn_id -&gt; waiting_for_txn_id</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lock_table</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># resource -&gt; holding_txn_id</span>
+
+    <span class="k">def</span> <span class="nf">add_wait</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">waiter</span><span class="p">,</span> <span class="n">holder</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">edges</span><span class="p">[</span><span class="n">waiter</span><span class="p">]</span> <span class="o">=</span> <span class="n">holder</span>
+        <span class="c1"># 检测本地环</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_local_cycle</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">report_potential_deadlock</span><span class="p">()</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>全局等待图构建</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">GlobalDeadlockDetector</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">global_graph</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">detection_interval</span> <span class="o">=</span> <span class="mi">1000</span>  <span class="c1"># ms</span>
+
+    <span class="k">def</span> <span class="nf">collect_edges</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;定期收集各节点的等待边&quot;&quot;&quot;</span>
+        <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">nodes</span><span class="p">:</span>
+            <span class="n">local_edges</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">get_wait_edges</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">merge_edges</span><span class="p">(</span><span class="n">local_edges</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">detect_cycle</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;使用DFS检测环&quot;&quot;&quot;</span>
+        <span class="n">visited</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">rec_stack</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+
+        <span class="k">for</span> <span class="n">txn</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">global_graph</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">txn</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">visited</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dfs_cycle</span><span class="p">(</span><span class="n">txn</span><span class="p">,</span> <span class="n">visited</span><span class="p">,</span> <span class="n">rec_stack</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">find_victim</span><span class="p">()</span>
+        <span class="k">return</span> <span class="kc">None</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>优化：边传播协议</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">EdgePropagation</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">propagate_edge</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">edge</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;只传播跨节点的边&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">edge</span><span class="o">.</span><span class="n">is_cross_node</span><span class="p">():</span>
+            <span class="c1"># 发送到相关节点</span>
+            <span class="n">target_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_node</span><span class="p">(</span><span class="n">edge</span><span class="o">.</span><span class="n">target</span><span class="p">)</span>
+            <span class="n">target_node</span><span class="o">.</span><span class="n">receive_edge</span><span class="p">(</span><span class="n">edge</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">receive_edge</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">edge</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;接收并处理远程边&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">local_graph</span><span class="o">.</span><span class="n">add_edge</span><span class="p">(</span><span class="n">edge</span><span class="p">)</span>
+
+        <span class="c1"># 路径压缩</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">can_compress_path</span><span class="p">(</span><span class="n">edge</span><span class="p">):</span>
+            <span class="n">compressed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compress_path</span><span class="p">(</span><span class="n">edge</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">propagate_edge</span><span class="p">(</span><span class="n">compressed</span><span class="p">)</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>死锁解决策略</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">def</span> <span class="nf">select_victim</span><span class="p">(</span><span class="n">cycle_transactions</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;选择牺牲事务&quot;&quot;&quot;</span>
+    <span class="n">victims</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">txn</span> <span class="ow">in</span> <span class="n">cycle_transactions</span><span class="p">:</span>
+        <span class="n">victims</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+            <span class="s1">&#39;txn&#39;</span><span class="p">:</span> <span class="n">txn</span><span class="p">,</span>
+            <span class="s1">&#39;cost&#39;</span><span class="p">:</span> <span class="n">calculate_rollback_cost</span><span class="p">(</span><span class="n">txn</span><span class="p">),</span>
+            <span class="s1">&#39;priority&#39;</span><span class="p">:</span> <span class="n">txn</span><span class="o">.</span><span class="n">priority</span><span class="p">,</span>
+            <span class="s1">&#39;age&#39;</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">now</span><span class="p">()</span> <span class="o">-</span> <span class="n">txn</span><span class="o">.</span><span class="n">start_time</span>
+        <span class="p">})</span>
+
+    <span class="c1"># 选择代价最小的事务</span>
+    <span class="n">victim</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">victims</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="p">(</span>
+        <span class="o">-</span><span class="n">x</span><span class="p">[</span><span class="s1">&#39;priority&#39;</span><span class="p">],</span>  <span class="c1"># 优先级越高越不容易被选中</span>
+        <span class="n">x</span><span class="p">[</span><span class="s1">&#39;cost&#39;</span><span class="p">],</span>       <span class="c1"># 回滚代价越小越容易被选中</span>
+        <span class="o">-</span><span class="n">x</span><span class="p">[</span><span class="s1">&#39;age&#39;</span><span class="p">]</span>        <span class="c1"># 年轻事务更容易被选中</span>
+    <span class="p">))</span>
+
+    <span class="k">return</span> <span class="n">victim</span><span class="p">[</span><span class="s1">&#39;txn&#39;</span><span class="p">]</span>
+</code></pre></div>
+
+<ol start="5">
+<li><strong>防止幻象死锁</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">DeadlockValidator</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">validate_deadlock</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">detected_cycle</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;验证死锁是否真实存在&quot;&quot;&quot;</span>
+        <span class="c1"># 快照隔离</span>
+        <span class="n">snapshot</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">take_snapshot</span><span class="p">()</span>
+
+        <span class="c1"># 重新检查每条边</span>
+        <span class="k">for</span> <span class="n">edge</span> <span class="ow">in</span> <span class="n">detected_cycle</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">edge_still_exists</span><span class="p">(</span><span class="n">edge</span><span class="p">,</span> <span class="n">snapshot</span><span class="p">):</span>
+                <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># 幻象死锁</span>
+
+        <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># 真实死锁</span>
+</code></pre></div>
+
+</details>
+<p><strong>练习8.8</strong> 成本模型校准
+设计一个自动校准分布式查询成本模型的系统，基于历史执行数据不断优化预测准确性。</p>
+<p><em>Hint: 使用机器学习方法自动调整成本模型参数</em></p>
+<details>
+<summary>参考答案</summary>
+<p>成本模型自动校准系统：</p>
+<ol>
+<li><strong>参数化成本模型</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">CostModel</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="c1"># 可调参数</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">params</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;seq_scan_cost&#39;</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
+            <span class="s1">&#39;random_io_cost&#39;</span><span class="p">:</span> <span class="mf">4.0</span><span class="p">,</span>
+            <span class="s1">&#39;cpu_tuple_cost&#39;</span><span class="p">:</span> <span class="mf">0.01</span><span class="p">,</span>
+            <span class="s1">&#39;cpu_operator_cost&#39;</span><span class="p">:</span> <span class="mf">0.005</span><span class="p">,</span>
+            <span class="s1">&#39;network_transfer_cost&#39;</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">,</span>
+            <span class="s1">&#39;network_latency&#39;</span><span class="p">:</span> <span class="mf">0.001</span>
+        <span class="p">}</span>
+
+    <span class="k">def</span> <span class="nf">estimate_scan_cost</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">table_size</span><span class="p">,</span> <span class="n">selectivity</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="s1">&#39;seq_scan_cost&#39;</span><span class="p">]</span> <span class="o">*</span> <span class="n">table_size</span> <span class="o">+</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="s1">&#39;cpu_tuple_cost&#39;</span><span class="p">]</span> <span class="o">*</span> <span class="n">table_size</span> <span class="o">*</span> <span class="n">selectivity</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">estimate_join_cost</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">left_size</span><span class="p">,</span> <span class="n">right_size</span><span class="p">,</span> <span class="n">join_type</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">join_type</span> <span class="o">==</span> <span class="s1">&#39;hash&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="s1">&#39;cpu_operator_cost&#39;</span><span class="p">]</span> <span class="o">*</span> 
+                   <span class="p">(</span><span class="n">left_size</span> <span class="o">+</span> <span class="n">right_size</span><span class="p">)</span> <span class="o">*</span> <span class="mf">1.2</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">join_type</span> <span class="o">==</span> <span class="s1">&#39;merge&#39;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="s1">&#39;cpu_operator_cost&#39;</span><span class="p">]</span> <span class="o">*</span> 
+                   <span class="p">(</span><span class="n">left_size</span> <span class="o">+</span> <span class="n">right_size</span><span class="p">)</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">left_size</span><span class="p">))</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>执行数据收集</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">ExecutionCollector</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">collect_execution_stats</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query_id</span><span class="p">):</span>
+        <span class="n">stats</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;actual_rows&#39;</span><span class="p">:</span> <span class="p">[],</span>
+            <span class="s1">&#39;actual_time&#39;</span><span class="p">:</span> <span class="p">[],</span>
+            <span class="s1">&#39;actual_io&#39;</span><span class="p">:</span> <span class="p">[],</span>
+            <span class="s1">&#39;actual_network&#39;</span><span class="p">:</span> <span class="p">[],</span>
+            <span class="s1">&#39;actual_memory&#39;</span><span class="p">:</span> <span class="p">[]</span>
+        <span class="p">}</span>
+
+        <span class="c1"># 收集每个算子的实际执行统计</span>
+        <span class="k">for</span> <span class="n">operator</span> <span class="ow">in</span> <span class="n">execution_plan</span><span class="p">:</span>
+            <span class="n">stats</span><span class="p">[</span><span class="s1">&#39;actual_rows&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">operator</span><span class="o">.</span><span class="n">output_rows</span><span class="p">)</span>
+            <span class="n">stats</span><span class="p">[</span><span class="s1">&#39;actual_time&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">operator</span><span class="o">.</span><span class="n">execution_time</span><span class="p">)</span>
+            <span class="n">stats</span><span class="p">[</span><span class="s1">&#39;actual_io&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">operator</span><span class="o">.</span><span class="n">io_bytes</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">stats</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>参数优化算法</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="kn">from</span> <span class="nn">scipy.optimize</span> <span class="kn">import</span> <span class="n">minimize</span>
+
+<span class="k">class</span> <span class="nc">ModelCalibrator</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">calibrate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">training_data</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;使用历史数据校准模型参数&quot;&quot;&quot;</span>
+
+        <span class="k">def</span> <span class="nf">loss_function</span><span class="p">(</span><span class="n">params</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;计算预测误差&quot;&quot;&quot;</span>
+            <span class="n">model</span> <span class="o">=</span> <span class="n">CostModel</span><span class="p">()</span>
+            <span class="n">model</span><span class="o">.</span><span class="n">params</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">param_names</span><span class="p">,</span> <span class="n">params</span><span class="p">))</span>
+
+            <span class="n">total_error</span> <span class="o">=</span> <span class="mi">0</span>
+            <span class="k">for</span> <span class="n">query</span> <span class="ow">in</span> <span class="n">training_data</span><span class="p">:</span>
+                <span class="n">estimated</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">estimate_cost</span><span class="p">(</span><span class="n">query</span><span class="o">.</span><span class="n">plan</span><span class="p">)</span>
+                <span class="n">actual</span> <span class="o">=</span> <span class="n">query</span><span class="o">.</span><span class="n">actual_cost</span>
+                <span class="c1"># 使用相对误差</span>
+                <span class="n">error</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">estimated</span> <span class="o">-</span> <span class="n">actual</span><span class="p">)</span> <span class="o">/</span> <span class="n">actual</span>
+                <span class="n">total_error</span> <span class="o">+=</span> <span class="n">error</span> <span class="o">**</span> <span class="mi">2</span>
+
+            <span class="k">return</span> <span class="n">total_error</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">training_data</span><span class="p">)</span>
+
+        <span class="c1"># 优化参数</span>
+        <span class="n">initial_params</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">minimize</span><span class="p">(</span>
+            <span class="n">loss_function</span><span class="p">,</span>
+            <span class="n">initial_params</span><span class="p">,</span>
+            <span class="n">method</span><span class="o">=</span><span class="s1">&#39;L-BFGS-B&#39;</span><span class="p">,</span>
+            <span class="n">bounds</span><span class="o">=</span><span class="p">[(</span><span class="mf">0.001</span><span class="p">,</span> <span class="mi">100</span><span class="p">)]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">initial_params</span><span class="p">)</span>
+        <span class="p">)</span>
+
+        <span class="c1"># 更新参数</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">params</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">param_names</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">x</span><span class="p">))</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>在线学习系统</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">OnlineCalibration</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">buffer</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">update_frequency</span> <span class="o">=</span> <span class="mi">100</span>  <span class="c1"># 每100个查询更新一次</span>
+
+    <span class="k">def</span> <span class="nf">process_query_feedback</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">,</span> <span class="n">actual_stats</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;处理查询执行反馈&quot;&quot;&quot;</span>
+        <span class="c1"># 计算预测误差</span>
+        <span class="n">prediction_error</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">calculate_error</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">actual_stats</span><span class="p">)</span>
+
+        <span class="c1"># 添加到缓冲区</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">buffer</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+            <span class="s1">&#39;query&#39;</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span>
+            <span class="s1">&#39;actual&#39;</span><span class="p">:</span> <span class="n">actual_stats</span><span class="p">,</span>
+            <span class="s1">&#39;error&#39;</span><span class="p">:</span> <span class="n">prediction_error</span>
+        <span class="p">})</span>
+
+        <span class="c1"># 定期更新</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">buffer</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">update_frequency</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">update_model</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">update_model</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;增量更新模型&quot;&quot;&quot;</span>
+        <span class="c1"># 识别误差最大的参数</span>
+        <span class="n">error_analysis</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">analyze_errors</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">buffer</span><span class="p">)</span>
+
+        <span class="c1"># 针对性调整</span>
+        <span class="k">for</span> <span class="n">param</span><span class="p">,</span> <span class="n">adjustment</span> <span class="ow">in</span> <span class="n">error_analysis</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">old_value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="n">param</span><span class="p">]</span>
+            <span class="c1"># 使用梯度下降更新</span>
+            <span class="n">new_value</span> <span class="o">=</span> <span class="n">old_value</span> <span class="o">-</span> <span class="n">learning_rate</span> <span class="o">*</span> <span class="n">adjustment</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="n">param</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_value</span>
+
+        <span class="c1"># 清空缓冲区</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">buffer</span> <span class="o">=</span> <span class="p">[]</span>
+</code></pre></div>
+
+<ol start="5">
+<li><strong>A/B测试框架</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">CostModelABTest</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">model_a</span> <span class="o">=</span> <span class="n">CostModel</span><span class="p">()</span>  <span class="c1"># 当前模型</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">model_b</span> <span class="o">=</span> <span class="n">CostModel</span><span class="p">()</span>  <span class="c1"># 校准后模型</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">test_ratio</span> <span class="o">=</span> <span class="mf">0.1</span>  <span class="c1"># 10%流量用于测试</span>
+
+    <span class="k">def</span> <span class="nf">select_model</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;选择使用哪个模型&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">random</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_ratio</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_b</span><span class="p">,</span> <span class="s1">&#39;B&#39;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_a</span><span class="p">,</span> <span class="s1">&#39;A&#39;</span>
+
+    <span class="k">def</span> <span class="nf">evaluate_results</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;评估A/B测试结果&quot;&quot;&quot;</span>
+        <span class="n">metrics_a</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">calculate_metrics</span><span class="p">(</span><span class="s1">&#39;A&#39;</span><span class="p">)</span>
+        <span class="n">metrics_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">calculate_metrics</span><span class="p">(</span><span class="s1">&#39;B&#39;</span><span class="p">)</span>
+
+        <span class="c1"># 如果B模型显著更好，则提升为主模型</span>
+        <span class="k">if</span> <span class="n">metrics_b</span><span class="p">[</span><span class="s1">&#39;accuracy&#39;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">metrics_a</span><span class="p">[</span><span class="s1">&#39;accuracy&#39;</span><span class="p">]</span> <span class="o">*</span> <span class="mf">1.1</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">promote_model_b</span><span class="p">()</span>
+</code></pre></div>
+
+</details>
+<hr />
+<p><em>继续学习：<a href="chapter9.html">第9章：NoSQL数据库</a></em></p>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter7.html" class="nav-link prev">← 第7章：分布式事务</a><a href="chapter9.html" class="nav-link next">第9章：NoSQL数据库 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>
