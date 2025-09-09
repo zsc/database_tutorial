@@ -571,115 +571,587 @@ else:
 
 ## 3.3 连接算法
 
+连接操作是关系数据库的核心，也是查询处理中最昂贵的操作。选择合适的连接算法对查询性能至关重要。本节深入分析三大经典连接算法及其变体。
+
 ### 3.3.1 嵌套循环连接（Nested Loop Join）
 
-最简单但有时最有效的连接算法。
+嵌套循环连接是最直观的连接算法，通过双重循环遍历两个表的所有组合。
 
-**基本算法**
+**基本算法（Simple Nested Loop）**
 ```
+for each tuple r in R (outer table):
+    for each tuple s in S (inner table):
+        if join_condition(r, s):
+            output (r ⋈ s)
+
+代价分析：
+- I/O代价: |R| + |R| × |S|
+- CPU代价: |R| × |S| 次谓词评估
+- 内存需求: O(1) - 只需要存储当前处理的元组
+```
+
+这种简单实现的问题是内表被扫描|R|次，I/O代价极高。
+
+**块嵌套循环（Block Nested Loop）**
+
+利用内存缓冲区批量处理，显著减少I/O：
+
+```
+算法：Block Nested Loop Join
+Input: 外表R，内表S，可用内存M页
+Output: R ⋈ S
+
+for each chunk of (M-2) pages from R:
+    load chunk into memory
+    for each page of S:
+        for each tuple r in memory chunk:
+            for each tuple s in current S page:
+                if join_condition(r, s):
+                    output (r ⋈ s)
+
+代价分析：
+- 最好情况（R完全装入内存）: |R| + |S| I/O
+- 一般情况: |R| + ⌈|R|/(M-2)⌉ × |S| I/O
+- 最坏情况（M=3）: |R| + |R| × |S| I/O
+```
+
+优化技巧：
+- 使用所有可用内存作为块缓冲
+- 选择较小的表作为外表（减少扫描次数）
+- 如果两表都不能装入内存，考虑其他算法
+
+**索引嵌套循环（Index Nested Loop）**
+
+当内表有索引时，避免全表扫描：
+
+```
+算法：Index Nested Loop Join
+前提：S表在连接列上有索引
+
 for each tuple r in R:
-    for each tuple s in S:
-        if r.key == s.key:
-            output (r, s)
+    use index to probe S for matches with r.join_key
+    for each matching tuple s:
+        output (r ⋈ s)
+
+代价分析：
+设索引高度为h，平均匹配记录数为m
+- I/O代价: |R| + |R| × (h + m)
+- 对于B+树索引，h通常为3-4
+- 如果索引聚簇，匹配记录的获取更高效
 ```
 
-**优化变体**
+**索引选择策略**
+```
+选择索引的考虑因素：
+1. 索引选择性（唯一值数量/总行数）
+2. 索引聚簇因子（数据物理顺序与索引顺序的相关性）
+3. 索引覆盖能力（是否包含所需的所有列）
 
-- **块嵌套循环（Block Nested Loop）**：以块为单位读取外表，减少内表扫描次数
-- **索引嵌套循环（Index Nested Loop）**：利用内表索引避免全表扫描
+if 内表索引选择性 > 0.95:  # 高选择性
+    使用索引嵌套循环
+elif 外表很小 AND 内表索引存在:
+    使用索引嵌套循环
+else:
+    考虑其他连接算法
+```
 
-**适用场景**
-- 外表很小（可以放入内存）
-- 内表有高效索引
-- 需要快速返回第一条结果（流式处理）
+**适用场景深度分析**
 
-**性能特征**
-- 时间复杂度：$O(|R| \times |S|)$（无索引）或 $O(|R| \times log|S|)$（有索引）
-- 空间复杂度：$O(1)$
-- 对内存要求低，支持流式处理
+1. **OLTP点查询**：外表通过索引过滤后只有少量行
+2. **小表驱动大表**：小表作为外表，大表有索引
+3. **流式处理需求**：需要尽快返回第一批结果
+4. **复杂连接条件**：非等值连接（如范围连接）
+
+**性能优化技巧**
+
+```
+-- 优化1：批量索引探测（Batched Index Probe）
+收集一批外表键值
+批量探测索引，利用局部性
+减少随机I/O
+
+-- 优化2：缓存内表页（Page Caching）
+LRU缓存最近访问的内表页
+对于倾斜的连接键分布特别有效
+
+-- 优化3：预取优化（Prefetching）
+异步预取下一批需要的页
+隐藏I/O延迟
+```
 
 ### 3.3.2 排序归并连接（Sort-Merge Join）
 
-**算法流程**
-1. 对两个输入按连接键排序
-2. 同时扫描两个有序列表进行归并
+排序归并连接通过先排序后归并的策略，将随机访问转换为顺序访问，特别适合大数据集的连接。
+
+**核心算法**
 
 ```
-sort R by R.key
-sort S by S.key
-r = first tuple in R
-s = first tuple in S
+算法：Sort-Merge Join
+阶段1 - 排序：
+    sort R by join_key
+    sort S by join_key
+
+阶段2 - 归并：
+    r_cursor = first tuple in R
+    s_cursor = first tuple in S
+    r_group = []
+    s_group = []
+    
+    while r_cursor != null and s_cursor != null:
+        # 收集相同键值的组
+        r_group = all tuples in R with key = r_cursor.key
+        s_group = all tuples in S with key = s_cursor.key
+        
+        if r_cursor.key == s_cursor.key:
+            # 输出笛卡尔积
+            for each r in r_group:
+                for each s in s_group:
+                    output (r ⋈ s)
+            advance both cursors past current groups
+        elif r_cursor.key < s_cursor.key:
+            advance r_cursor past r_group
+        else:
+            advance s_cursor past s_group
+
+代价分析：
+- 排序代价: 2×(|R| + |S|)×log₂(max(|R|,|S|)/M) I/O
+- 归并代价: |R| + |S| I/O
+- 总代价: O(|R|log|R| + |S|log|S|) + O(|R| + |S|)
+```
+
+**处理重复键值**
+
+当连接键有大量重复时，需要特殊处理：
+
+```
+算法：处理重复键的归并连接
+当 r.key == s.key 时：
+    # 标记S组的起始位置
+    s_group_start = s_cursor
+    
+    # 对R组的每个元素
+    while r_cursor.key == current_key:
+        # 重置S组游标
+        s_cursor = s_group_start
+        
+        # 扫描整个S组
+        while s_cursor.key == current_key:
+            output (r_cursor, s_cursor)
+            s_cursor++
+        r_cursor++
+
+注意：如果某个键值的重复很多，可能需要将一组暂存到磁盘
+```
+
+**外部排序优化**
+
+大数据集需要外部排序，关键优化包括：
+
+```
+多路归并排序：
+1. 初始运行生成
+   - 使用快速排序生成初始有序运行
+   - 运行长度 = 可用内存大小
+   - 使用置换选择可生成2×内存大小的运行
+
+2. 归并阶段
+   - K路归并（K = 可用内存页数 - 1）
+   - 使用最小堆维护K个运行的当前最小值
+   - 双缓冲技术隐藏I/O延迟
+
+优化技巧：
+- 预读取：异步读取下一个块
+- 写缓冲：批量写入排序结果
+- 运行合并：动态合并短运行减少归并趟数
+```
+
+**利用已有序性**
+
+```
+检测和利用有序性：
+1. 统计信息指示数据已排序
+2. 索引扫描自然产生有序输出
+3. 前序操作已排序（如ORDER BY）
+
+if R已按join_key排序:
+    跳过R的排序阶段
+if S已按join_key排序:
+    跳过S的排序阶段
+if 两表都已排序:
+    直接进入归并阶段，代价降至O(|R| + |S|)
+```
+
+**范围连接支持**
+
+排序归并是少数支持非等值连接的算法：
+
+```
+范围连接（R.a ≤ S.b）：
 while r != null and s != null:
-    if r.key == s.key:
-        output all matching pairs
-        advance both pointers appropriately
-    elif r.key < s.key:
-        r = next tuple in R
-    else:
-        s = next tuple in S
+    # 找到所有满足条件的S元组
+    s_mark = s_cursor
+    while s != null and r.a ≤ s.b:
+        output (r, s)
+        s++
+    
+    r++
+    s = s_mark  # 回溯S游标
+    
+    # 跳过不再需要的S元组
+    while s != null and s.b < r.a:
+        s++
 ```
 
-**优化技术**
-- **利用已有序性**：如果输入已按连接键排序，可省略排序步骤
-- **多路归并**：处理多个输入流
-- **早期物化**：在排序时只保留必要的列
+**性能特征与优化**
 
-**适用场景**
-- 数据已经有序或接近有序
-- 连接结果需要按连接键排序
-- 等值连接和范围连接都适用
+```
+内存需求分析：
+- 最小内存：3页（输入2页，输出1页）
+- 理想内存：sqrt(|R| + |S|) 用于排序
+- 充足内存：|R| + |S| 可完全内存排序
 
-**性能特征**
-- 时间复杂度：$O(|R|log|R| + |S|log|S| + |R| + |S|)$
-- 空间复杂度：$O(|R| + |S|)$（外部排序时可以更少）
-- 对大数据集效率高，但需要排序开销
+I/O模式：
+- 顺序读写为主（对SSD和HDD都友好）
+- 可预测的访问模式便于预取
+- 支持并行排序和并行归并
+
+CPU优化：
+- SIMD加速比较操作
+- 分支预测友好的代码结构
+- 缓存友好的数据布局
+```
 
 ### 3.3.3 哈希连接（Hash Join）
 
-**基本算法**
-```
-# Build phase
-hash_table = {}
-for each tuple r in R:
-    hash_table[hash(r.key)].append(r)
+哈希连接是现代数据库中最常用的连接算法，通过哈希表实现近似O(1)的查找复杂度。
 
-# Probe phase  
-for each tuple s in S:
-    for each r in hash_table[hash(s.key)]:
-        if r.key == s.key:
-            output (r, s)
+**经典哈希连接（Classic Hash Join）**
+
+```
+算法：In-Memory Hash Join
+前提：构建表R能完全装入内存
+
+阶段1 - 构建（Build Phase）：
+    hash_table = new HashTable()
+    for each tuple r in R:
+        hash_key = hash(r.join_key)
+        hash_table[hash_key].append(r)
+    
+阶段2 - 探测（Probe Phase）：
+    for each tuple s in S:
+        hash_key = hash(s.join_key)
+        for each r in hash_table[hash_key]:
+            if r.join_key == s.join_key:  # 处理哈希冲突
+                output (r ⋈ s)
+
+代价分析：
+- I/O代价: |R| + |S| （各读一次）
+- CPU代价: |R|×C_hash + |S|×C_probe
+- 内存需求: |R| + 哈希表开销（通常1.2-1.5倍）
 ```
 
-**Grace Hash Join**
-当内存不足以容纳整个哈希表时：
-1. **分区阶段**：将R和S都分区到磁盘
-2. **连接阶段**：逐个加载对应分区进行内存哈希连接
+**哈希函数选择**
+
+```
+理想哈希函数特性：
+1. 均匀分布：最小化哈希冲突
+2. 计算快速：避免成为瓶颈
+3. 确定性：相同输入产生相同输出
+
+常用哈希函数：
+- MurmurHash：快速、分布好
+- CRC32：硬件支持
+- 模运算：简单但可能不均匀
+
+多级哈希策略：
+h1(key) = key % num_partitions  # 分区哈希
+h2(key) = murmur(key) % bucket_size  # 桶内哈希
+```
+
+**Grace Hash Join（磁盘哈希连接）**
+
+当内存不足时，使用分区-连接两阶段策略：
+
+```
+算法：Grace Hash Join
+设可用内存为M页，哈希函数h将数据分为k个分区
+
+阶段1 - 分区（Partitioning）：
+    # 创建k个分区，k = ⌈|R|/M⌉
+    for i in 0..k-1:
+        create partition files R_i and S_i
+    
+    # 分区R
+    for each page in R:
+        for each tuple r in page:
+            i = h(r.join_key) % k
+            write r to R_i
+    
+    # 分区S
+    for each page in S:
+        for each tuple s in page:
+            i = h(s.join_key) % k
+            write s to S_i
+
+阶段2 - 连接（Joining）：
+    for i in 0..k-1:
+        # 构建阶段
+        load R_i into memory hash table
+        
+        # 探测阶段
+        for each tuple s in S_i:
+            probe hash table with s
+            output matches
+
+代价分析：
+- 分区I/O: 2×(|R| + |S|) （读一次，写一次）
+- 连接I/O: |R| + |S| （再读一次）
+- 总I/O: 3×(|R| + |S|)
+- 递归分区：如果分区仍太大，需要递归
+```
 
 **混合哈希连接（Hybrid Hash Join）**
-结合内存和磁盘处理，保留部分分区在内存中，减少I/O。
 
-**适用场景**
-- 等值连接
-- 构建表相对较小
-- 内存充足或支持溢出到磁盘
+优化Grace Hash Join，保留第一个分区在内存：
 
-**性能特征**
-- 时间复杂度：$O(|R| + |S|)$（理想情况）
-- 空间复杂度：$O(|R|)$（构建表大小）
-- 通常是大数据集等值连接的最佳选择
+```
+算法：Hybrid Hash Join
+内存分配：
+- k-1个输出缓冲区用于分区
+- 剩余内存用于第0分区的哈希表
+
+阶段1 - 混合构建：
+    # 构建第0分区的内存哈希表
+    # 其他分区写入磁盘
+    for each tuple r in R:
+        i = h(r.join_key) % k
+        if i == 0:
+            insert r into memory hash_table
+        else:
+            write r to partition R_i
+
+阶段2 - 混合探测：
+    # 处理S，第0分区直接探测
+    for each tuple s in S:
+        i = h(s.join_key) % k
+        if i == 0:
+            probe memory hash_table with s
+        else:
+            write s to partition S_i
+    
+    # 处理剩余分区
+    for i in 1..k-1:
+        load R_i and join with S_i
+
+优势：
+- 节省第0分区的I/O（约1/k的数据）
+- 更好的内存利用率
+- 支持动态调整分区数
+```
+
+**自适应哈希连接**
+
+根据运行时统计动态调整策略：
+
+```
+运行时优化：
+1. 动态角色互换
+   if |S| < |R| after filtering:
+       swap build and probe tables
+   
+2. 位图过滤（Bloom Filter）
+   # 构建阶段创建Bloom filter
+   bloom = BloomFilter(expected_size=|R|)
+   for each r in R:
+       bloom.add(r.join_key)
+   
+   # 探测阶段先过滤
+   for each s in S:
+       if bloom.contains(s.join_key):
+           probe hash table  # 避免无效探测
+
+3. 分区倾斜处理
+   if partition i is skewed:
+       use finer-grained hash function
+       or use nested loop for this partition
+
+4. 早期聚合
+   if detecting many duplicates:
+       pre-aggregate in hash table
+       reduce memory pressure
+```
+
+**并行哈希连接**
+
+```
+并行化策略：
+
+1. 分区并行（Partitioned Parallelism）
+   - 每个线程处理不同分区
+   - 无需同步
+   - 负载均衡依赖分区质量
+
+2. 共享哈希表（Shared Hash Table）
+   - 所有线程共享一个哈希表
+   - 需要并发控制（锁或无锁）
+   - 更好的负载均衡
+
+3. 复制哈希表（Replicated Hash Table）
+   - 每个线程有R的完整副本
+   - 无需同步探测
+   - 内存开销大
+
+选择策略：
+if |R| 很小:
+    使用复制策略
+elif 分区均匀:
+    使用分区并行
+else:
+    使用共享哈希表
+```
 
 ### 3.3.4 连接算法选择策略
 
-**Rule of Thumb：连接算法选择**
+选择正确的连接算法对查询性能至关重要。优化器需要根据多个因素做出决策。
 
-1. **小表连接大表 + 大表有索引** → 索引嵌套循环
-2. **两个大表等值连接** → 哈希连接
-3. **需要排序输出或范围连接** → 排序归并连接
-4. **内存极度受限** → 块嵌套循环或Grace哈希连接
-5. **需要尽快返回第一条结果** → 嵌套循环（可流式处理）
+**决策矩阵**
 
-**自适应连接**
-现代数据库系统开始采用自适应执行策略，在运行时根据实际数据特征切换连接算法。
+```
+连接算法选择决策树：
+
+1. 连接条件类型
+   ├─ 非等值连接 → 嵌套循环或排序归并
+   └─ 等值连接 → 继续评估
+
+2. 数据规模
+   ├─ 小表连接（<1000行）→ 嵌套循环
+   ├─ 一大一小 → 评估索引
+   └─ 两个大表 → 哈希或排序归并
+
+3. 索引可用性
+   ├─ 内表有选择性索引 → 索引嵌套循环
+   └─ 无合适索引 → 哈希连接
+
+4. 内存约束
+   ├─ 充足（>小表×1.5）→ 内存哈希连接
+   ├─ 中等 → Grace/Hybrid哈希
+   └─ 严重不足 → 排序归并或块嵌套
+
+5. 输出要求
+   ├─ 需要排序 → 排序归并
+   ├─ 需要去重 → 哈希连接（自然去重）
+   └─ 流式输出 → 嵌套循环
+```
+
+**定量分析模型**
+
+```
+代价比较公式：
+
+设 R 为小表，S 为大表，M 为可用内存页数
+
+嵌套循环（无索引）:
+C_NL = |R| + |R| × |S| / (M-2)
+
+索引嵌套循环:
+C_INL = |R| + |R| × (h + m × clustering_factor)
+其中 h=索引高度，m=平均匹配数
+
+排序归并:
+C_SM = 3×(|R| + |S|) × (1 + log_(M-1)(|R|/M))
+
+哈希连接:
+C_HJ = 3×(|R| + |S|)  # Grace Hash
+C_HJ = (|R| + |S|)     # In-memory Hash
+
+选择原则：
+选择 min(C_NL, C_INL, C_SM, C_HJ)
+```
+
+**实际场景决策**
+
+```
+场景1：OLTP点查询
+- 特征：外表过滤后1-10行
+- 选择：索引嵌套循环
+- 原因：最少的总体I/O
+
+场景2：数据仓库星型连接
+- 特征：事实表连接多个维度表
+- 选择：对小维度表用哈希，大维度表用索引
+- 原因：混合策略最优
+
+场景3：自连接
+- 特征：表与自身连接
+- 选择：排序归并（数据只需排序一次）
+- 原因：减少I/O
+
+场景4：多对多连接
+- 特征：两表都有大量重复
+- 选择：哈希连接
+- 原因：处理重复最高效
+
+场景5：窗口函数后连接
+- 特征：数据已排序
+- 选择：归并连接
+- 原因：利用已有序性
+```
+
+**自适应执行策略**
+
+现代优化器支持运行时调整：
+
+```
+自适应哈希连接（Adaptive Hash Join）:
+1. 开始构建哈希表
+2. 监控内存使用
+3. 如果内存不足：
+   - 切换到Grace Hash
+   - 或切换到排序归并
+4. 如果发现数据已排序：
+   - 切换到归并连接
+
+自适应并行度:
+1. 开始with估计的并行度
+2. 监控各线程进度
+3. 动态调整：
+   - 数据倾斜→重新分区
+   - 负载不均→工作窃取
+   - 内存压力→降低并行度
+```
+
+**特殊连接类型**
+
+```
+半连接（Semi-Join）- EXISTS/IN:
+- 首选：哈希半连接（找到匹配即停止）
+- 备选：索引查找（如果有唯一索引）
+
+反连接（Anti-Join）- NOT EXISTS/NOT IN:
+- 首选：哈希反连接（NULL处理简单）
+- 注意：NULL值的特殊处理
+
+外连接（Outer Join）:
+- 左外：保留哈希/归并都可
+- 全外：排序归并最自然
+- 注意：索引嵌套循环需要特殊处理
+
+笛卡尔积（Cartesian Product）:
+- 尽量避免（通过谓词下推）
+- 不得已时：块嵌套循环
+- 优化：将小表广播
+```
+
+**Rule of Thumb 总结**
+
+1. **默认选择**：哈希连接（大多数等值连接）
+2. **有索引时**：evaluate C_index vs C_hash
+3. **内存受限**：排序归并（更优雅的降级）
+4. **已排序数据**：归并连接（零额外代价）
+5. **极小数据集**：嵌套循环（简单高效）
+6. **分布式环境**：考虑数据传输成本
+7. **并行执行**：哈希连接并行性最好
+8. **不确定时**：准备多个计划，运行时选择
 
 ## 3.4 优化器实现策略
 
