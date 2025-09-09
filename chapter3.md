@@ -17,33 +17,94 @@
 
 查询处理的第一步是将SQL文本转换为内部表示。这个过程包括：
 
-**词法分析（Lexical Analysis）**：将SQL语句分解为标记（tokens），如关键字、标识符、操作符等。词法分析器通常使用有限状态自动机实现，能够识别SQL的保留字和各种字面量。
+**词法分析（Lexical Analysis）**：将SQL语句分解为标记（tokens），如关键字、标识符、操作符等。词法分析器通常使用有限状态自动机（DFA）实现，能够识别SQL的保留字和各种字面量。
 
-**语法分析（Syntax Analysis）**：根据SQL语法规则构建抽象语法树（AST）。现代数据库通常使用LALR或递归下降解析器。语法分析不仅要检查语法正确性，还要处理SQL方言的差异。
+词法分析的关键任务：
+- **标记识别**：区分关键字（SELECT、FROM、WHERE）、标识符（表名、列名）、操作符（=、>、<）、字面量（字符串、数字）
+- **空白处理**：忽略空格、制表符、换行符等无意义字符
+- **注释过滤**：识别并跳过单行（--）和多行（/* */）注释
+- **字符串处理**：正确处理引号内的特殊字符和转义序列
+- **大小写规范化**：SQL关键字通常大小写不敏感，需要统一处理
+
+**语法分析（Syntax Analysis）**：根据SQL语法规则构建抽象语法树（AST）。现代数据库通常使用LALR（Look-Ahead Left-to-Right）或递归下降解析器。语法分析不仅要检查语法正确性，还要处理SQL方言的差异。
+
+语法分析的核心步骤：
+1. **语法规则匹配**：根据BNF（Backus-Naur Form）或EBNF语法规则进行匹配
+2. **优先级处理**：正确解析操作符优先级（如AND优先于OR）
+3. **歧义消解**：处理语法歧义（如连续的JOIN操作）
+4. **错误恢复**：提供有意义的错误信息和位置定位
+5. **方言兼容**：支持不同SQL标准（SQL-92、SQL:2011等）和厂商扩展
 
 ```
 SQL: SELECT name, age FROM users WHERE age > 21 ORDER BY name
 
 AST表示：
-        SELECT
-       /   |   \
-   PROJECT  |  ORDER_BY
-    /  \    |      |
-  name age FROM   name
-           |
-         FILTER
-           |
-        age > 21
+        SELECT_STMT
+       /     |     \
+   PROJECT   |    ORDER_BY
+    /  \     |       |
+  name age  FROM    name
+            /  \
+         SCAN  FILTER
+          |      |
+        users  age > 21
+        
+详细的AST节点信息：
+- SELECT_STMT: 根节点，表示完整的SELECT语句
+- PROJECT: 投影节点，包含选择的列[name, age]
+- FROM: 数据源节点，引用表users
+- SCAN: 表扫描操作符
+- FILTER: 过滤条件节点，包含谓词age > 21
+- ORDER_BY: 排序节点，指定排序键name和方向ASC
+
+每个节点还包含：
+- 位置信息（行号、列号）用于错误报告
+- 类型信息（初步的类型推断）
+- 别名信息（AS子句）
+- 限定符（DISTINCT、ALL等）
 ```
 
 ### 3.1.2 语义分析
 
-语义分析阶段验证查询的逻辑正确性：
+语义分析阶段验证查询的逻辑正确性，确保语法正确的SQL在语义上也是有效的：
 
-- **名称解析**：将表名、列名映射到系统目录中的对象
-- **类型检查**：验证操作符和函数的参数类型匹配
-- **权限验证**：检查用户是否有权限访问相关对象
-- **视图展开**：将视图引用替换为其定义
+**名称解析（Name Resolution）**
+将表名、列名映射到系统目录中的对象，处理作用域和命名空间：
+- 解析限定名（schema.table.column）和非限定名
+- 处理表别名和列别名的作用域
+- 解决列名歧义（多表有同名列时需要限定）
+- 查找并验证函数、存储过程的签名
+- 处理WITH子句定义的CTE（公共表表达式）作用域
+
+**类型检查（Type Checking）**
+验证操作符和函数的参数类型匹配，必要时插入类型转换：
+- 检查操作符两侧的类型兼容性（如数值比较、字符串连接）
+- 验证函数参数类型和数量
+- 隐式类型转换规则应用（如INT到BIGINT）
+- 处理NULL值的类型推断
+- 聚合函数的类型验证（如SUM不能用于字符串）
+
+**权限验证（Authorization Check）**
+检查用户是否有权限访问相关对象：
+- SELECT权限：读取表或视图
+- 列级权限：访问特定列
+- 函数执行权限：调用UDF或系统函数
+- 架构访问权限：访问特定schema下的对象
+- 行级安全策略（Row Level Security）检查
+
+**视图展开（View Expansion）**
+将视图引用替换为其定义，处理嵌套视图：
+- 递归展开嵌套视图
+- 合并视图的过滤条件
+- 处理可更新视图的限制
+- 检查视图的WITH CHECK OPTION约束
+- 物化视图的识别和处理
+
+**完整性约束验证**
+- 检查引用的表和列是否存在
+- 验证聚合函数的使用规则（GROUP BY一致性）
+- 检查子查询的合法性（标量子查询返回单值）
+- HAVING子句只能引用GROUP BY列或聚合函数
 
 ### 3.1.3 查询重写
 
@@ -314,27 +375,60 @@ FROM t
 $$C_{scan} = N_{pages} \times C_{seq\_io} + N_{tuples} \times C_{cpu\_tuple}$$
 
 其中：
-- $N_{pages}$：表的页数
-- $C_{seq\_io}$：顺序I/O单位代价
-- $N_{tuples}$：元组数
-- $C_{cpu\_tuple}$：处理每个元组的CPU代价
+- $N_{pages}$：表的页数（通常为表大小/页大小）
+- $C_{seq\_io}$：顺序I/O单位代价（通常设为1.0作为基准）
+- $N_{tuples}$：元组数（表的行数）
+- $C_{cpu\_tuple}$：处理每个元组的CPU代价（通常为0.01-0.001）
+
+实际例子：10GB表，页大小8KB，噣1,310,720页，1亿行
+$$C_{scan} = 1,310,720 \times 1.0 + 100,000,000 \times 0.01 = 2,310,720$$
 
 **索引扫描代价**
 $$C_{index} = H \times C_{random\_io} + N_{leaf} \times C_{seq\_io} + N_{tuples} \times C_{cpu\_tuple}$$
 
 其中：
-- $H$：索引高度
+- $H$：索引高度（B+树通常为3-4层）
 - $N_{leaf}$：需要访问的叶子节点数
+- $C_{random\_io}$：随机I/O代价（HDD约4.0，SSD约1.5）
+
+例子：查找1000行，索引高度3，叶子节点10个
+$$C_{index} = 3 \times 4.0 + 10 \times 1.0 + 1000 \times 0.01 = 32$$
+
+**索引回表代价**
+当索引不覆盖所有需要的列时：
+$$C_{index\_fetch} = C_{index} + N_{rows} \times C_{random\_io} \times clustering\_factor$$
+
+其中clustering_factor∈[0,1]表示数据的聚集程度
 
 **嵌套循环连接代价**
 $$C_{NLJ} = C_{outer} + N_{outer} \times C_{inner}$$
 
+对于块嵌套循环：
+$$C_{BNLJ} = C_{outer} + \lceil\frac{|R|}{M-2}\rceil \times C_{inner}$$
+
+其中M为可用内存页数
+
 **哈希连接代价**
-$$C_{HJ} = C_{build} + C_{probe} = (C_{outer} + C_{inner}) + (N_{outer} + N_{inner}) \times C_{hash}$$
+内存哈希连接：
+$$C_{HJ\_mem} = C_{outer} + C_{inner} + (N_{outer} + N_{inner}) \times C_{hash}$$
+
+Grace哈希连接（磁盘）：
+$$C_{HJ\_disk} = 3 \times (C_{outer} + C_{inner})$$
+
+**排序归并连接代价**
+$$C_{SMJ} = C_{sort}(R) + C_{sort}(S) + C_{merge}$$
+
+其中排序代价：
+$$C_{sort}(R) = 2 \times |R| \times (1 + \lceil\log_{M-1}(\frac{|R|}{M})\rceil)$$
+
+**并行执行代价模型**
+$$C_{parallel} = \frac{C_{serial}}{N_{workers} \times efficiency} + C_{coordination}$$
+
+其中efficiency通常为0.7-0.9，协调代价随工作线程数增加
 
 ### 3.2.3 代价校准
 
-代价模型的准确性依赖于参数校准，这些参数必须反映实际硬件环境和工作负载特征。
+代价模型的准确性依赖于参数校准，这些参数必须反映实际硬件环境和工作负载特征。准确的代价模型是优化器做出正确决策的基础。
 
 **硬件参数校准**
 
@@ -573,9 +667,15 @@ else:
 
 连接操作是关系数据库的核心，也是查询处理中最昂贵的操作。选择合适的连接算法对查询性能至关重要。本节深入分析三大经典连接算法及其变体。
 
+连接操作的复杂性来源于：
+1. **笛卡尔积爆炸**：两个大表连接可能产生巨大的结果集
+2. **选择性不确定**：连接选择性从0（无匹配）到N×M（完全笛卡尔积）
+3. **多种物理实现**：每种算法有不同的性能特征
+4. **内存限制**：大多数连接无法完全在内存中完成
+
 ### 3.3.1 嵌套循环连接（Nested Loop Join）
 
-嵌套循环连接是最直观的连接算法，通过双重循环遍历两个表的所有组合。
+嵌套循环连接是最直观的连接算法，通过双重循环遍历两个表的所有组合。虽然简单，但在特定场景下仍是最优选择。
 
 **基本算法（Simple Nested Loop）**
 ```
@@ -1155,109 +1255,514 @@ C_HJ = (|R| + |S|)     # In-memory Hash
 
 ## 3.4 优化器实现策略
 
+查询优化器是数据库的“大脑”，负责将逻辑查询计划转换为高效的物理执行计划。优化器的质量直接决定了数据库系统的性能上限。
+
 ### 3.4.1 优化器架构
 
 **基于规则的优化器（Rule-Based Optimizer, RBO）**
-- 使用预定义的规则和优先级
-- 执行计划确定性强
-- 不考虑数据分布
-- 例子：早期Oracle版本
+使用预定义的规则和优先级来选择执行计划：
+- **规则体系**：按优先级排序的规则列表（如“优先使用唯一索引”>“使用主键索引”>“使用聚集索引”）
+- **确定性**：相同的查询总是产生相同的计划
+- **简单高效**：优化时间短，适合OLTP
+- **局限性**：不考虑数据分布和大小，可能选择次优计划
+- **经典实现**：Oracle 6及以前版本
+
+规则优先级示例：
+1. ROWID直接访问
+2. 唯一索引等值查找
+3. 主键索引等值查找
+4. 唯一索引范围扫描
+5. 普通索引等值查找
+6. 普通索引范围扫描
+7. 全表扫描
 
 **基于代价的优化器（Cost-Based Optimizer, CBO）**
-- 枚举可能的执行计划
-- 使用代价模型评估每个计划
-- 选择代价最低的计划
-- 需要准确的统计信息
+通过量化评估选择最优计划：
+- **搜索空间探索**：枚举或启发式搜索可能的执行计划
+- **代价估算**：使用数学模型评估每个计划的执行代价
+- **统计信息依赖**：需要准确的表大小、数据分布、索引选择性等信息
+- **适应性**：随数据变化自动调整计划
+- **复杂性**：优化时间较长，特别是复杂查询
+- **现代标准**：几乎所有现代数据库都使用CBO
 
-**混合优化器**
-- 结合规则和代价
-- 先用规则剪枝搜索空间
-- 再用代价模型选择最优计划
+**混合优化器（Hybrid Optimizer）**
+结合RBO和CBO的优点：
+- **分层优化**：先用规则进行逻辑优化，再用代价进行物理优化
+- **规则剪枝**：用启发式规则减少搜索空间
+- **自适应选择**：简单查询用规则，复杂查询用代价
+- **备用机制**：统计信息缺失时回退到规则
+
+**自适应查询优化（Adaptive Query Optimization）**
+运行时动态调整执行计划：
+- **运行时统计收集**：执行过程中收集实际基数
+- **计划切换点**：在关键节点决定是否更改计划
+- **双计划准备**：同时准备多个候选计划
+- **反馈学习**：将执行经验用于未来优化
 
 ### 3.4.2 搜索空间
 
-查询优化的搜索空间包括：
+查询优化的搜索空间巨大，找到最优计划是一个NP-hard问题：
 
-**连接顺序**
-n个表的连接有n!种不同顺序，但考虑到交换律和结合律，实际的搜索空间是Catalan数：
-$$C_n = \frac{1}{n+1}\binom{2n}{n}$$
+**连接顺序空间**
+n个表的连接顺序复杂度分析：
+- **左深树**：n!种顺序（每次只连接一个新表）
+- **二叉树**：$(2n-2)!/(n-1)!$种形状
+- **注布兰数**：$$C_n = \frac{1}{n+1}\binom{2n}{n} \approx \frac{4^n}{n^{3/2}\sqrt{\pi}}$$
 
-**连接算法选择**
-每个连接可以选择不同的物理算法（嵌套循环、哈希、排序归并）
+例子：
+- 5个表：120种左深顺序，1,680种溜布兰树
+- 10个表：360万种左深顺序，1760万种溜布兰树
+- 20个表：2.4×10^18种左深顺序
 
-**访问路径选择**
-- 全表扫描
-- 索引扫描（可能有多个索引）
-- 索引覆盖扫描
-- 位图索引扫描
+**连接算法选择空间**
+每个连接节点可选择：
+- 嵌套循环（简单、块、索引）
+- 哈希连接（内存、Grace、Hybrid）
+- 排序归并连接
+- 特殊算法（如星型连接、位图连接）
 
-**并行度选择**
-确定操作的并行执行程度
+总空间大小：$O(m^n \times n!)$，其中m为算法数
+
+**访问路径选择空间**
+每个基表访问可选：
+- **全表扫描**：顺序扫描所有数据页
+- **索引扫描**：
+  - 索引唯一扫描（最多一行）
+  - 索引范围扫描（多行）
+  - 索引全扫描（按索引顺序）
+  - 索引跳跃扫描（Index Skip Scan）
+- **索引覆盖扫描**：只访问索引，不回表
+- **位图索引**：多个索引的交集/并集
+- **分区剪枝**：只扫描相关分区
+
+**物理属性选择**
+- **排序属性**：是否保持数据有序
+- **分区属性**：数据如何分布
+- **并行度**：1到最大并行度
+- **内存分配**：各操作的内存预算
+
+**组合爆炸问题**
+10个表的查询，每表有2个索引，3种连接算法：
+- 访问路径：$3^{10}$ = 59,049种
+- 连接顺序：10! = 3,628,800种  
+- 连接算法：$3^9$ = 19,683种
+- 总计划数：> $10^{15}$种
 
 ### 3.4.3 搜索策略
 
-**穷举搜索**
-- 枚举所有可能的计划
-- 保证找到最优解
-- 只适用于简单查询（<5个表）
+**穷举搜索（Exhaustive Search）**
+枚举所有可能的计划：
+- **完备性**：保证找到全局最优解
+- **复杂度**：$O(n! \times m^n)$，实际不可行
+- **适用范围**：只适用于简单查询（≤23个表）
+- **优化**：用分支限界早期剪枝
 
-**动态规划（System R风格）**
-```
-for i = 1 to n:
-    for each subset S of size i:
-        for each table t in S:
-            compute best plan for S with t as last table
-            considering all plans for S-{t}
+**动态规划（System R Algorithm）**
+经典的自底向上优化算法：
+
+```python
+def optimize_query(tables):
+    # 初始化：单表的最优访问路径
+    for table in tables:
+        best_plans[{table}] = find_access_paths(table)
+    
+    # 逐步构建更大的子集
+    for i in range(2, len(tables) + 1):
+        for subset in combinations(tables, i):
+            best_cost = infinity
+            best_plan = None
+            
+            # 考虑所有可能的最后一个表
+            for table in subset:
+                remaining = subset - {table}
+                
+                # 考虑所有连接算法
+                for join_method in [NLJ, HJ, SMJ]:
+                    cost = best_plans[remaining].cost + 
+                           join_cost(best_plans[remaining], table, join_method)
+                    
+                    if cost < best_cost:
+                        best_cost = cost
+                        best_plan = create_plan(best_plans[remaining], table, join_method)
+            
+            best_plans[subset] = best_plan
+    
+    return best_plans[all_tables]
 ```
 
 特点：
-- 自底向上构建
-- 利用最优子结构
-- 时间复杂度：$O(2^n)$
-- 空间复杂度：$O(2^n)$
+- **最优子结构**：利用动态规划原理
+- **有趣顺序**：保留对后续操作有用的排序
+- **时间复杂度**：$O(3^n)$（考虑左深树限制后为$O(n \times 2^n)$）
+- **空间复杂度**：$O(2^n)$存储中间结果
 
-**贪心算法**
-- 每步选择局部最优
-- 不保证全局最优
-- 适用于大量表连接
-- 例子：最小选择性优先
+**贪心算法（Greedy Algorithm）**
+局部最优决策：
 
-**遗传算法**
-- 适用于复杂查询（>10个表）
-- 随机搜索与启发式结合
-- 可以设置时间限制
+```python
+def greedy_join_order(tables, predicates):
+    result = select_seed_table(tables)  # 选择起始表
+    remaining = tables - {result}
+    
+    while remaining:
+        best_table = None
+        best_cost = infinity
+        
+        for table in remaining:
+            # 评估连接代价
+            cost = estimate_join_cost(result, table, predicates)
+            if cost < best_cost:
+                best_cost = cost
+                best_table = table
+        
+        result = join(result, best_table)
+        remaining.remove(best_table)
+    
+    return result
+```
 
-**级联优化（Cascades/Volcano）**
-- 自顶向下的搜索
-- 使用记忆化避免重复计算
-- 支持物理属性（排序、分区）
-- 更灵活的剪枝策略
+启发式规则：
+- **最小选择性优先**：选择过滤后最小的表
+- **最小中间结果**：选择产生最小中间结果的连接
+- **索引可用性**：优先选择有索引的连接
+
+**遗传算法（Genetic Algorithm）**
+基于进化的随机优化：
+
+```python
+def genetic_optimizer(tables, generations=100, population_size=50):
+    # 初始化种群
+    population = [random_plan(tables) for _ in range(population_size)]
+    
+    for generation in range(generations):
+        # 评估适应度
+        fitness = [1/cost(plan) for plan in population]
+        
+        # 选择
+        parents = selection(population, fitness)
+        
+        # 交叉
+        offspring = []
+        for p1, p2 in pairs(parents):
+            child = crossover(p1, p2)
+            offspring.append(child)
+        
+        # 变异
+        for child in offspring:
+            if random() < mutation_rate:
+                mutate(child)
+        
+        # 更新种群
+        population = elite + offspring
+    
+    return best(population)
+```
+
+适用场景：
+- 大规模连接（>10个表）
+- 时间限制下的近似最优
+- 复杂约束条件
+
+**级联优化框架（Cascades/Volcano）**
+自顶向下的优化框架：
+
+```python
+class CascadesOptimizer:
+    def optimize(self, logical_expr, required_props):
+        # 检查记忆化缓存
+        if (logical_expr, required_props) in memo:
+            return memo[(logical_expr, required_props)]
+        
+        best_plan = None
+        best_cost = infinity
+        
+        # 应用转换规则
+        for rule in transformation_rules:
+            if rule.matches(logical_expr):
+                new_expr = rule.apply(logical_expr)
+                plan = optimize(new_expr, required_props)
+                if plan.cost < best_cost:
+                    best_plan = plan
+                    best_cost = plan.cost
+        
+        # 应用实现规则
+        for rule in implementation_rules:
+            if rule.matches(logical_expr):
+                physical_op = rule.implement(logical_expr)
+                
+                # 递归优化子表达式
+                child_props = derive_required_props(physical_op, required_props)
+                child_plans = [optimize(child, props) 
+                              for child, props in zip(logical_expr.children, child_props)]
+                
+                plan = create_plan(physical_op, child_plans)
+                if plan.cost < best_cost:
+                    best_plan = plan
+                    best_cost = plan.cost
+        
+        memo[(logical_expr, required_props)] = best_plan
+        return best_plan
+```
+
+优点：
+- **灵活性**：易于添加新规则
+- **物理属性**：显式处理排序、分区等
+- **记忆化**：避免重复计算
+- **剪枝**：基于上界的早期剪枝
 
 ### 3.4.4 剪枝技术
 
-**基于代价的剪枝**
-- 维护当前最优代价上界
-- 当部分计划代价超过上界时剪枝
+剪枝是使查询优化在实践中可行的关键技术：
 
-**基于属性的剪枝**
-- 利用有趣顺序（interesting order）
-- 保留可能对后续操作有用的物理属性
+**基于代价的剪枝（Cost-based Pruning）**
+```python
+def cost_based_pruning(partial_plan, upper_bound):
+    # 下界估计
+    lower_bound = partial_plan.cost + estimate_remaining_cost()
+    
+    if lower_bound >= upper_bound:
+        return PRUNE  # 剪枝
+    
+    # 增量代价检查
+    if partial_plan.cost > upper_bound * 0.8:  # 80%规则
+        if not has_promising_properties(partial_plan):
+            return PRUNE
+    
+    return CONTINUE
+```
 
-**基于规则的剪枝**
-- 笛卡尔积延迟
-- 左深树限制（便于流水线执行）
+剪枝效果：
+- 早期剪枝：可以剪掉90%+的搜索空间
+- 后期剪枝：效果递减，但仍然重要
+
+**基于属性的剪枝（Property-based Pruning）**
+
+有趣属性（Interesting Properties）：
+- **有趣顺序**：ORDER BY、GROUP BY、DISTINCT需要的顺序
+- **有趣分区**：并行执行需要的数据分布
+- **有趣列集**：索引覆盖扫描需要的列
+
+```python
+def property_pruning(plan1, plan2, required_props):
+    # 如果两个计划产生相同的逻辑结果
+    if equivalent(plan1.output, plan2.output):
+        # 且plan1代价更低
+        if plan1.cost < plan2.cost:
+            # 且plan1提供的属性不比plan2差
+            if dominates(plan1.properties, plan2.properties, required_props):
+                return PRUNE_PLAN2
+    
+    return KEEP_BOTH
+```
+
+**基于规则的剪枝（Rule-based Pruning）**
+
+启发式规则：
+1. **笛卡尔积延迟**：总是先执行有连接条件的连接
+2. **左深树限制**：只考虑左深树，减少搜索空间
+3. **访问路径限制**：选择性>50%时不考虑索引
+4. **连接顺序约束**：优先连接有FK-PK关系的表
+
+```python
+def apply_heuristic_rules(search_space):
+    # 笛卡尔积延迟
+    if has_cartesian_product(plan) and has_alternative_with_join(plan):
+        return PRUNE
+    
+    # 小表驱动
+    if is_large_table_driving_small_table(plan):
+        return SWAP_AND_RETRY
+    
+    # 选择性阈值
+    if index_selectivity > 0.5 and not is_covering_index:
+        return USE_TABLE_SCAN
+    
+    return CONTINUE
+```
+
+**分支限界剪枝（Branch and Bound）**
+
+```python
+class BranchAndBound:
+    def __init__(self):
+        self.upper_bound = float('inf')
+        self.best_plan = None
+    
+    def search(self, partial_plan, remaining_tables):
+        # 下界估计
+        lower_bound = self.estimate_lower_bound(partial_plan, remaining_tables)
+        
+        if lower_bound >= self.upper_bound:
+            return  # 剪枝
+        
+        if not remaining_tables:
+            # 更新最优解
+            if partial_plan.cost < self.upper_bound:
+                self.upper_bound = partial_plan.cost
+                self.best_plan = partial_plan
+            return
+        
+        # 分支
+        for table in remaining_tables:
+            for join_method in [NLJ, HJ, SMJ]:
+                new_plan = extend_plan(partial_plan, table, join_method)
+                self.search(new_plan, remaining_tables - {table})
+```
+
+**动态剪枝（Dynamic Pruning）**
+
+运行时根据实际执行情况调整：
+```python
+def adaptive_pruning(optimizer_state):
+    # 监控优化时间
+    if optimization_time > timeout * 0.5:
+        increase_pruning_aggressiveness()
+    
+    # 监控搜索进度
+    if plans_explored < expected_plans * 0.1:
+        # 搜索太慢，加强剪枝
+        tighten_cost_bounds()
+    elif plans_explored > expected_plans * 0.9:
+        # 搜索太快，可能错过好计划
+        relax_cost_bounds()
+    
+    # 基于历史经验
+    if similar_query_in_history():
+        use_historical_bounds()
+```
 
 ### 3.4.5 计划缓存与重用
 
-**计划缓存策略**
-- 参数化查询的计划重用
-- 基于查询模板的缓存
-- 考虑参数敏感性
+**计划缓存策略（Plan Cache Strategy）**
 
-**计划稳定性**
-- 避免计划突然改变导致性能回退
-- 计划基线（Plan Baseline）
-- 渐进式计划演进
+缓存键设计：
+```python
+class PlanCacheKey:
+    def __init__(self, query):
+        self.sql_template = parameterize(query)  # 参数化SQL
+        self.schema_version = get_schema_version()  # 模式版本
+        self.stats_version = get_stats_version()  # 统计信息版本
+        self.session_settings = get_relevant_settings()  # 相关设置
+    
+    def __hash__(self):
+        return hash((self.sql_template, self.schema_version, 
+                    self.stats_version, self.session_settings))
+```
+
+缓存策略：
+1. **精确匹配**：SQL文本完全相同
+2. **参数化匹配**：忽略字面量值的差异
+3. **模板匹配**：结构相同的查询
+4. **语义匹配**：逻辑等价的查询
+
+**参数敏感性处理（Parameter Sensitivity）**
+
+```python
+class AdaptivePlanCache:
+    def __init__(self):
+        self.cache = {}
+        self.parameter_stats = {}
+    
+    def get_plan(self, query, parameters):
+        key = create_cache_key(query)
+        
+        if key not in self.cache:
+            # 首次编译
+            plan = compile_query(query, parameters)
+            self.cache[key] = [plan]
+            self.parameter_stats[key] = create_histogram(parameters)
+        else:
+            # 检查参数分布
+            if is_outlier(parameters, self.parameter_stats[key]):
+                # 参数异常，可能需要不同计划
+                plan = compile_query(query, parameters)
+                if significantly_different(plan, self.cache[key]):
+                    self.cache[key].append(plan)
+            else:
+                # 选择合适的缓存计划
+                plan = select_best_cached_plan(self.cache[key], parameters)
+        
+        return plan
+```
+
+参数分类：
+- **选择性参数**：影响过滤选择性（如status='RARE' vs 'COMMON'）
+- **范围参数**：影响结果集大小（如date > '2024-01-01'）
+- **连接参数**：影响连接算法选择
+
+**计划稳定性（Plan Stability）**
+
+计划基线管理：
+```python
+class PlanBaseline:
+    def __init__(self):
+        self.accepted_plans = {}  # 已接受的计划
+        self.candidate_plans = {}  # 候选计划
+        self.blacklist_plans = {}  # 黑名单计划
+    
+    def evolve_plan(self, query):
+        current_plan = optimize(query)
+        
+        if query in self.accepted_plans:
+            baseline_plan = self.accepted_plans[query]
+            
+            if current_plan != baseline_plan:
+                # 新计划需要验证
+                self.candidate_plans[query] = current_plan
+                
+                # 试运行验证
+                if self.verify_plan(current_plan, baseline_plan):
+                    # 新计划更好，逐步切换
+                    self.gradual_switch(baseline_plan, current_plan)
+                else:
+                    # 保持原计划
+                    return baseline_plan
+        else:
+            # 首次见到的查询
+            self.accepted_plans[query] = current_plan
+        
+        return current_plan
+    
+    def verify_plan(self, new_plan, old_plan):
+        # 在小样本上测试
+        new_cost = execute_sample(new_plan)
+        old_cost = execute_sample(old_plan)
+        
+        # 要求显著改进（如20%）
+        return new_cost < old_cost * 0.8
+```
+
+**缓存失效策略**
+
+触发条件：
+1. **统计信息更新**：表大小变化>10%
+2. **模式变更**：索引创建/删除
+3. **配置变更**：内存、并行度等参数调整
+4. **时间过期**：LRU或TTL策略
+5. **性能退化**：实际执行时间 > 预期时间 × 2
+
+```python
+def should_invalidate_cache(cache_entry):
+    # 统计信息检查
+    if stats_significantly_changed(cache_entry.tables):
+        return True
+    
+    # 模式版本检查  
+    if schema_version() != cache_entry.schema_version:
+        return True
+    
+    # 性能监控
+    if cache_entry.actual_cost > cache_entry.estimated_cost * 2:
+        cache_entry.recompile_count += 1
+        if cache_entry.recompile_count > 3:
+            return True
+    
+    # 时间检查
+    if time.now() - cache_entry.create_time > MAX_AGE:
+        return True
+    
+    return False
+```
 
 ## 3.5 统计信息与基数估计
 
